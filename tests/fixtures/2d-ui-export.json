@@ -1,0 +1,74 @@
+{
+  "format": "re-inverse-2d",
+  "version": 1,
+  "resolution": 960,
+  "laneCount": 6,
+  "title": "NoteEditor 2D export verification",
+  "audioOffsetMs": -12.5,
+  "durationSeconds": 4,
+  "bpms": [
+    {
+      "tick": 0,
+      "bpm": 120
+    },
+    {
+      "tick": 1200,
+      "bpm": 150
+    }
+  ],
+  "scrolls": [
+    {
+      "tick": 1680,
+      "speed": 1.5
+    }
+  ],
+  "notes": [
+    {
+      "id": 1,
+      "tick": 240,
+      "lane": 4,
+      "type": "hold",
+      "endTick": 720
+    },
+    {
+      "id": 2,
+      "tick": 960,
+      "lane": 1,
+      "type": "tap"
+    },
+    {
+      "id": 3,
+      "tick": 960,
+      "lane": 0,
+      "type": "flip",
+      "direction": "right"
+    },
+    {
+      "id": 4,
+      "tick": 1440,
+      "lane": 0,
+      "type": "flip",
+      "direction": "right"
+    },
+    {
+      "id": 5,
+      "tick": 1920,
+      "lane": 1,
+      "type": "swap",
+      "pair": "swap-5"
+    },
+    {
+      "id": 6,
+      "tick": 1920,
+      "lane": 5,
+      "type": "swap",
+      "pair": "swap-5"
+    },
+    {
+      "id": 7,
+      "tick": 1920,
+      "lane": 3,
+      "type": "trace"
+    }
+  ]
+}

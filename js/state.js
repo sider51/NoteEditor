@@ -11,6 +11,17 @@
   let laneStateHistory = [];
   const SUPPORTED_NOTE_TYPES = new Set(['tap','hold','trace','pair_swap','flip','shift','scramble']);
 
+  function is2DChart(){ return chart?.format === 're-inverse-2d'; }
+  function swapPartners(note){
+    return chart.notes.filter(n=>n.type==='pair_swap' && (is2DChart()?n.pair===note.pair:n.tick===note.tick));
+  }
+  function nextPairKey(id, reserved=new Set(chart.notes.map(n=>n.pair))){
+    let key=`swap-${id}`;
+    while(reserved.has(key))key+='-';
+    reserved.add(key);
+    return key;
+  }
+
   let lastMutatorHash = "";
   function createLaneMapping(){
     return { normal: [0,1,2,3,4,5], noSwap: [0,1,2,3,4,5] };
@@ -43,12 +54,12 @@
     const mutators = chart.notes.filter(n => n.type === 'pair_swap' || n.type === 'flip' || n.type === 'scramble');
     let hash = "";
     for (let i = 0; i < mutators.length; i++) {
-      hash += mutators[i].id + ":" + mutators[i].type + ":" + mutators[i].tick + ":" + mutators[i].lane + ":" + mutators[i].direction + ":" + mutators[i].steps + ",";
+      hash += mutators[i].id + ":" + mutators[i].type + ":" + mutators[i].tick + ":" + mutators[i].lane + ":" + mutators[i].direction + ":" + mutators[i].steps + ":" + JSON.stringify(mutators[i].pair) + ",";
     }
     if (hash === lastMutatorHash && laneStateHistory.length > 0) return;
     lastMutatorHash = hash;
     
-    laneStateHistory = PairFlipRules.timeline(mutators).history.map(item=>({tick:item.tick,mapping:{normal:item.after,noSwap:item.after}}));
+    laneStateHistory = PairFlipRules.timeline(mutators,is2DChart()).history.map(item=>({tick:item.tick,mapping:{normal:item.after,noSwap:item.after}}));
   }
 
   function getLaneMappingAt(tick, includeCurrentTick) {
@@ -90,6 +101,7 @@
 
   function isValidPlacement(type, lane) {
     if(!Number.isInteger(lane) || lane < 0 || lane > 6) return false;
+    if(is2DChart()) return lane<6 && ['tap','trace','hold','pair_swap','flip'].includes(type);
     if(type === 'scramble') return lane === 6;
     if(lane === 6) return false;
     if(!SUPPORTED_NOTE_TYPES.has(type)) return false;
@@ -135,6 +147,7 @@
   }
 
   function validateChartSyntax(){
+    if(is2DChart()) return Chart2D.exportIssues(chart);
     const errors = [];
     if(!chart || !chart.metadata || !chart.timing) return ['譜面データが不完全です。'];
     if(chart.version !== 2) errors.push('version は 2 である必要があります。');
@@ -195,6 +208,7 @@
     return [...new Set(errors)];
   }
   function validateGimmickNotes(notes){
+    if(is2DChart()) return Chart2D.noteIssues(notes);
     const line=PairFlipRules.timeline(notes),errors=line.errors.slice(),byTick=new Map();
     const mirrorNotes=notes.map(n=>n.type==='scramble'?n:{...n,lane:PairFlipRules.isLane(n.lane)?5-n.lane:n.lane,
       ...(n.type==='flip'?{direction:n.direction==='left'?'right':n.direction==='right'?'left':n.direction}:{})});
@@ -262,8 +276,8 @@
       !issue.startsWith('MusicPackage') && !issue.startsWith('package_key') &&
       !issue.startsWith('metadata/songdata') && !issue.startsWith('出力難易度')
     );
-    const packageErrors = validatePackageContext();
-    const overlapTicks=PairFlipRules.eventsAt(chart.notes).filter(([,group])=>group.filter(n=>n.type==='flip').length>1 || (group.some(n=>n.type==='flip')&&group.some(n=>n.type==='pair_swap'))).map(([tick])=>tick);
+    const packageErrors = is2DChart()?[]:validatePackageContext();
+    const overlapTicks=is2DChart()?[]:PairFlipRules.eventsAt(chart.notes).filter(([,group])=>group.filter(n=>n.type==='flip').length>1 || (group.some(n=>n.type==='flip')&&group.some(n=>n.type==='pair_swap'))).map(([tick])=>tick);
     const summary=errors.length ? `問題 ${errors.length} 件\n${errors.slice(0,20).join('\n')}${errors.length>20?`\nほか ${errors.length-20} 件`:''}` : '構文上の問題はありません。';
     document.getElementById('validationResults').textContent=summary+
       (packageErrors.length ? `\n\n保存先の確認: ${packageErrors.join(' / ')}` : '')+

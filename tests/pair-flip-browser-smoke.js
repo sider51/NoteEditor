@@ -4,18 +4,28 @@ const os=require('node:os');
 const path=require('node:path');
 const net=require('node:net');
 const assert=require('node:assert/strict');
-const {pathToFileURL}=require('node:url');
+const http=require('node:http');
 async function port(){const s=net.createServer();await new Promise(r=>s.listen(0,'127.0.0.1',r));const n=s.address().port;await new Promise(r=>s.close(r));return n;}
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
 (async()=>{
-  const p=await port(),url=pathToFileURL(path.join(__dirname,'../index.html')).href;
+  const p=await port();
+  const web=http.createServer((request,response)=>{
+    const pathname=new URL(request.url,'http://127.0.0.1').pathname;
+    const asset=/^\/(?:old-editor\/)?(?:index\.html|(?:css|js)\/(?:[\w-]+\/)*[\w.-]+\.(?:css|js|ttf))$/;
+    if(!asset.test(pathname)){response.writeHead(404).end();return;}
+    fs.readFile(path.join(__dirname,'..',pathname), (error,body)=>{
+      if(error){response.writeHead(404).end();return;}
+      const types={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.ttf':'font/ttf'};
+      response.writeHead(200,{'Content-Type':types[path.extname(pathname)]}).end(body);
+    });
+  });
+  await new Promise(resolve=>web.listen(0,'127.0.0.1',resolve));
+  const origin=`http://127.0.0.1:${web.address().port}`;
+  const url=origin+'/index.html';
   const profile=fs.mkdtempSync(path.join(os.tmpdir(),'pair-flip-smoke-'));
-  const isElectron=!!process.env.ELECTRON_PATH;
-  const env={...process.env};delete env.ELECTRON_RUN_AS_NODE;
-  const chrome=spawn(process.env.ELECTRON_PATH||process.env.CHROME_PATH||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',isElectron?
-    ['--no-sandbox',`--remote-debugging-port=${p}`,'--remote-allow-origins=*',`--user-data-dir=${profile}`,path.join(__dirname,'../windows_app')]:
+  const chrome=spawn(process.env.CHROME_PATH||'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
     ['--headless=new','--disable-gpu','--no-sandbox','--no-first-run','--disable-extensions','--window-size=1440,900',`--remote-debugging-port=${p}`,'--remote-allow-origins=*',`--user-data-dir=${profile}`,url],
-    {windowsHide:true,stdio:'ignore',env});
+    {windowsHide:true,stdio:'ignore'});
   let ws;
   try{
     let page;
@@ -27,11 +37,189 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
     ws=new WebSocket(page.webSocketDebuggerUrl);await new Promise((r,j)=>{ws.onopen=r;ws.onerror=j;});
     let id=0;const waiting=new Map();
     ws.onmessage=e=>{const v=JSON.parse(e.data);if(waiting.has(v.id)){waiting.get(v.id)(v);waiting.delete(v.id);}};
-    const evalJs=expr=>new Promise((resolve,reject)=>{const next=++id;waiting.set(next,v=>v.result?.exceptionDetails?reject(new Error(v.result.exceptionDetails.text)):resolve(v.result?.result?.value));ws.send(JSON.stringify({id:next,method:'Runtime.evaluate',params:{expression:expr,returnByValue:true,awaitPromise:true}}));});
+    const cdp=(method,params)=>new Promise((resolve,reject)=>{
+      const next=++id;
+      waiting.set(next,v=>v.error||v.result?.exceptionDetails
+        ?reject(new Error(v.error?.message||v.result.exceptionDetails.exception?.description||v.result.exceptionDetails.text))
+        :resolve(v.result));
+      ws.send(JSON.stringify({id:next,method,params}));
+    });
+    const evalJs=async (expression,userGesture=false)=>(await cdp('Runtime.evaluate',{expression,returnByValue:true,awaitPromise:true,userGesture})).result?.value;
     for(let i=0;i<50;i++){if(await evalJs('document.readyState==="complete" && typeof placePair==="function"'))break;await pause(100);}
+    {
+      const output=process.env.CHART_2D_OUTPUT;
+      await cdp('Page.setDownloadBehavior',{behavior:'allow',downloadPath:profile});
+      const actual=await evalJs(`(()=>{
+        document.getElementById('btnFileMenu').click();
+        document.getElementById('btnNew').click();
+        const legacyTools=[...el.typeButtons].filter(b=>getComputedStyle(b).display==='none').map(b=>b.dataset.type);
+        const mouse=(event,tick,slot)=>{const rect=el.gridCanvas.getBoundingClientRect();(event==='mousedown'?el.gridCanvas:window).dispatchEvent(new MouseEvent(event,{bubbles:true,button:0,clientX:rect.left+RULER_W+LANE_W*(slot+.5),clientY:rect.top+tickToY(tick)-el.scrollWrap.scrollTop}));};
+        const tool=type=>document.querySelector('[data-type="'+type+'"]').click();
+        tool('hold');mouse('mousedown',240,4);mouse('mousemove',720,4);mouse('mouseup',720,4);
+        tool('tap');mouse('mousedown',960,1);
+        tool('flip');mouse('mousedown',960,0);mouse('mousedown',960,1);
+        mouse('mousedown',1440,1);mouse('mousedown',1440,2);
+        tool('pair_swap');mouse('mousedown',1920,0);mouse('mousedown',1920,5);
+        tool('trace');mouse('mousedown',1920,3);
+        document.getElementById('btnChartMenu').click();el.btnTiming.click();
+        document.getElementById('timingAddBpm').click();
+        document.getElementById('timingAddScroll').click();
+        for(const [kind,tick,value] of [['bpms',1200,150],['scrolls',1680,1.5]]){
+          const row=[...el.timingRows.querySelectorAll('.timing-row[data-kind="'+kind+'"]')].at(-1);
+          row.querySelector('.timing-tick').value=tick;row.querySelector('.timing-value').value=value;
+        }
+        document.getElementById('timingSave').click();
+        document.getElementById('btnChartMenu').click();el.btnMeta.click();
+        document.getElementById('m_title').value='NoteEditor 2D export verification';
+        document.getElementById('m_duration').value=4;
+        el.m_audioOffset.value=-12.5;el.metaSave.click();
+        const slots=chart.notes.map(n=>[n.id,getRuntimeVisualLane(n)]);
+        const issues=exportIssues();
+        el.btnExport.click();
+        return {legacyTools,slots,issues};
+      })()`);
+      assert.deepEqual(actual.legacyTools,['shift','scramble']);
+      assert.deepEqual(actual.issues,[]);
+      assert.deepEqual(actual.slots,[[1,4],[2,1],[3,0],[4,1],[5,0],[6,5],[7,3]]);
+      const downloaded=path.join(profile,'new_chart.json');
+      for(let i=0;i<50&&!fs.existsSync(downloaded);i++)await pause(100);
+      const json=fs.readFileSync(downloaded,'utf8');
+      const data=JSON.parse(json);
+      assert.equal(data.format,'re-inverse-2d');
+      assert.equal(data.version,1);
+      assert.equal(data.audioOffsetMs,-12.5);
+      assert.equal(data.durationSeconds,4);
+      assert.deepEqual(data.bpms,[{tick:0,bpm:120},{tick:1200,bpm:150}]);
+      assert.deepEqual(data.scrolls,[{tick:1680,speed:1.5}]);
+      assert.deepEqual(data.notes.map(n=>[n.type,n.tick,n.lane]),[
+        ['hold',240,4],['tap',960,1],['flip',960,0],['flip',1440,0],
+        ['swap',1920,1],['swap',1920,5],['trace',1920,3]
+      ]);
+      assert.equal(data.notes[0].endTick,720);
+      assert.equal(data.notes[4].pair,data.notes[5].pair);
+      const extensions={legacyAdaptation:{originalLevel:17},custom:{value:[1,null]}};
+      const roundTrip=await evalJs(`(async()=>{
+        const transfer=new DataTransfer();
+        transfer.items.add(new File([${JSON.stringify(JSON.stringify({...data,extensions}))}],'round-trip.json',{type:'application/json'}));
+        el.fileInput.files=transfer.files;el.fileInput.dispatchEvent(new Event('change'));
+        for(let i=0;i<50&&filename!=='round-trip.json';i++)await new Promise(resolve=>setTimeout(resolve,20));
+        return JSON.parse(chartExportJson());
+      })()`);
+      assert.deepEqual(roundTrip,{...data,extensions});
+      if(output)fs.copyFileSync(downloaded,output);
+      console.log('2D create/edit, browser download, and file-input round trip passed:', output?path.resolve(output):path.basename(downloaded));
+    }
+    const shortcuts=await evalJs(`(()=>{
+      createNewChart();
+      document.activeElement.blur();
+      const key=(name,type='keydown',opts={})=>document.body.dispatchEvent(new KeyboardEvent(type,{
+        key:name,bubbles:true,cancelable:true,...opts
+      }));
+      const click=(tick,slot)=>{
+        const rect=el.gridCanvas.getBoundingClientRect();
+        el.gridCanvas.dispatchEvent(new MouseEvent('mousedown',{
+          bubbles:true,button:0,clientX:rect.left+RULER_W+LANE_W*(slot+.5),
+          clientY:rect.top+tickToY(tick)-el.scrollWrap.scrollTop
+        }));
+        window.dispatchEvent(new MouseEvent('mouseup'));
+      };
+      placeNote('tap',240,0);
+      placePair(480,1,3,false);
+      placeFlip(720,4,'right',1,false);
+      key('4');click(240,0);
+      const tapSelected=selectedIds.has(1)&&pendingGimmick===null;
+      click(480,1);
+      const pairSelected=selectedIds.has(2)&&selectedIds.has(3)&&pendingGimmick===null;
+      key('5');click(720,4);
+      const flipSelected=selectedType==='flip'&&selectedIds.has(4)&&pendingGimmick===null;
+      const modeIs=mode=>pointerMode===mode&&document.getElementById(mode==='place'?'modePlace':'modeSelect').getAttribute('aria-pressed')==='true';
+      key('1');
+      key('Alt','keydown',{altKey:true});
+      const temporarySelect=modeIs('select');
+      click(960,0);
+      const noPlacement=chart.notes.length===4;
+      click(240,0);
+      const selectedWithAlt=selectedIds.size===1&&selectedIds.has(1);
+      key('Alt','keyup');
+      const restoredPlace=modeIs('place');
+      key('Alt','keydown',{altKey:true});
+      window.dispatchEvent(new Event('blur'));
+      const blurRestoredPlace=modeIs('place');
+      document.getElementById('modeSelect').click();
+      key('Alt','keydown',{altKey:true});
+      const temporary=pointerMode==='place'&&document.getElementById('modePlace').getAttribute('aria-pressed')==='true';
+      click(960,0);
+      key('Alt','keyup');
+      const restored=pointerMode==='select'&&document.getElementById('modeSelect').getAttribute('aria-pressed')==='true';
+      key('Alt','keydown',{altKey:true});
+      window.dispatchEvent(new Event('blur'));
+      const blurRestored=pointerMode==='select';
+      document.getElementById('modePlace').click();
+      return {tapSelected,pairSelected,flipSelected,temporarySelect,noPlacement,selectedWithAlt,restoredPlace,blurRestoredPlace,temporary,restored,
+        placed:chart.notes.some(n=>n.type==='tap'&&n.tick===960),blurRestored};
+    })()`);
+    for(const [name,ok] of Object.entries(shortcuts))assert.equal(ok,true,name);
+    console.log('2D keyboard shortcuts, Alt mode, and Swap/Flip selection passed');
+
+    const audioSync=await evalJs(`(async()=>{
+      createNewChart();
+      const file=()=>{
+        const rate=8000,frames=rate*2,buffer=new ArrayBuffer(44+frames*2),wav=new DataView(buffer);
+        for(const [offset,text] of [[0,'RIFF'],[8,'WAVEfmt '],[36,'data']]){
+          for(let i=0;i<text.length;i++) wav.setUint8(offset+i,text.charCodeAt(i));
+        }
+        wav.setUint32(4,36+frames*2,true); wav.setUint32(16,16,true);
+        wav.setUint16(20,1,true); wav.setUint16(22,1,true);
+        wav.setUint32(24,rate,true); wav.setUint32(28,rate*2,true);
+        wav.setUint16(32,2,true); wav.setUint16(34,16,true); wav.setUint32(40,frames*2,true);
+        wav.setInt16(44+Math.round(.623*rate)*2,30000,true);
+        return new File([buffer],'click.wav',{type:'audio/wav'});
+      };
+      const waitFor=async condition=>{
+        for(let i=0;i<75;i++){if(condition())return;await new Promise(resolve=>setTimeout(resolve,20));}
+        throw Error('Audio state did not settle');
+      };
+      const load=async()=>{
+        const transfer=new DataTransfer();transfer.items.add(file());
+        el.audioInput.files=transfer.files;el.audioInput.dispatchEvent(new Event('change'));
+        await waitFor(()=>Number.isFinite(audio.duration)&&waveformData?.length);
+      };
+      await load();
+      const peak=waveformData.reduce((a,b)=>a.max>b.max?a:b).time;
+      seekAudioTime(.623);
+      await waitFor(()=>!audio.seeking);
+      const slider=Number(el.seekBar.value);
+      el.seekBar.dispatchEvent(new Event('input'));
+      await waitFor(()=>!audio.seeking);
+      const seek=audio.currentTime;
+      document.activeElement.blur();
+      const space=(repeat=false)=>document.body.dispatchEvent(new KeyboardEvent('keydown',{
+        key:' ',code:'Space',bubbles:true,cancelable:true,repeat
+      }));
+      openAppModal(el.previewModalOverlay);
+      space();
+      await waitFor(()=>!audio.paused&&currentAudioTime>seek);
+      const clockError=playbackFrameTime()-audio.currentTime;
+      space(true);
+      const repeatIgnored=!audio.paused;
+      space();
+      await waitFor(()=>audio.paused);
+      closeAppModal(el.previewModalOverlay);
+      await load();
+      return {peak,slider,seek,clockError,repeatIgnored,media:audio.currentTime,display:currentAudioTime};
+    })()`,true);
+    assert.ok(Math.abs(audioSync.peak-.623)<.0002,JSON.stringify(audioSync));
+    assert.equal(audioSync.slider,623);
+    assert.ok(Math.abs(audioSync.seek-.623)<.001);
+    assert.equal(audioSync.clockError,0);
+    assert.equal(audioSync.repeatIgnored,true);
+    assert.equal(audioSync.media,0);
+    assert.equal(audioSync.display,0);
+    console.log('623 ms waveform/seek, Space in preview, and audio replacement passed',audioSync);
+
     if(process.env.SCREENSHOT_PATH)await evalJs('window.__keepGhost=true');
     const result=await evalJs(`(()=>{
-      createNewChart();chart.metadata.charter='QA';
+      createLegacyChart();chart.metadata.charter='QA';
       const pair=placePair(960,0,1,false);
       const flip=placeFlip(960,2,'right',2,false);
       const conflict=placeFlip(960,3,'right',1,false);
@@ -122,12 +310,27 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
       return chart.notes.find(n=>n.tick===4800&&n.type==='tap')?.mutatorData?.tag;
     })()`);
     assert.equal(pasteMetadata,'retained');
-    if(isElectron){
-      await evalJs(`require('electron').ipcRenderer.send('open-legacy-chart',{name:'legacy.json',data:{version:1,metadata:{charter:'QA',difficulty:{level:1},laneCount:7,resolution:960,audio:{offset:0}},timing:{bpms:[{tick:0,bpm:120}],scrolls:[],timeSignatures:[],stops:[]},events:[],notes:[{id:1,tick:960,lane:2,type:'tap',size:1}]}})`);
-      const oldUrl=pathToFileURL(path.join(__dirname,'../old-editor/index.html')).href;
-      let old;
-      for(let i=0;i<50;i++){old=(await(await fetch(`http://127.0.0.1:${p}/json/list`)).json()).find(x=>x.url===oldUrl);if(old)break;await pause(100);}
-      assert.ok(old,'legacy Electron window did not open');
+    {
+      await evalJs(`(async()=>{
+        while(appDialogState.active){
+          finishAppDialog(false);
+          await Promise.resolve();
+        }
+        void loadChart({version:1,metadata:{charter:'QA',difficulty:{level:1},laneCount:7,resolution:960,audio:{offset:0}},
+          timing:{bpms:[{tick:0,bpm:120}],scrolls:[],timeSignatures:[],stops:[]},events:[],
+          notes:[{id:1,tick:960,lane:2,type:'tap',size:1}]},'legacy.json');
+      })()`);
+      assert.equal(await evalJs("document.getElementById('appDialogTitle').textContent"),'旧譜面');
+      await evalJs("document.getElementById('appDialogAccept').click()",true);
+      const oldUrl=origin+'/old-editor/index.html';
+      let old, targets;
+      for(let i=0;i<50;i++){
+        targets=await(await fetch(`http://127.0.0.1:${p}/json/list`)).json();
+        old=targets.find(x=>x.url===oldUrl);
+        if(old)break;
+        await pause(100);
+      }
+      assert.ok(old,old?undefined:`Legacy browser window did not open. Targets: ${targets.map(x=>x.url).join(', ')}. Dialog: ${await evalJs("document.getElementById('appDialogMessage').textContent")}`);
       const other=new WebSocket(old.webSocketDebuggerUrl);await new Promise((r,j)=>{other.onopen=r;other.onerror=j;});
       let oldId=0;const oldWaiting=new Map();
       other.onmessage=e=>{const v=JSON.parse(e.data);if(oldWaiting.has(v.id)){oldWaiting.get(v.id)(v);oldWaiting.delete(v.id);}};
@@ -137,7 +340,9 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
       await oldEval("selectedIds.add(1); [...document.querySelectorAll('button')].find(b=>b.textContent==='選択を新エディタへコピー').click()");
       let received=false;for(let i=0;i<30;i++){received=await evalJs('clipboard?.length===1 && clipboard[0].type==="tap"');if(received)break;await pause(100);}
       assert.equal(received,true,'selection was not returned to new editor');
+      await evalJs("window.open('', 'noteeditor-old').close(); finishAppDialog(true);");
       other.close();
+      console.log('Legacy chart popup and selection transfer passed');
     }
     if(process.env.HIGH_FIXTURE==='1'){
       const fixture=JSON.parse(fs.readFileSync(path.join(__dirname,'fixtures/high.json'),'utf8'));
@@ -168,6 +373,31 @@ const pause=ms=>new Promise(r=>setTimeout(r,ms));
       assert.equal(original.pair,true);assert.equal(original.flip,true);
       process.stdout.write('original high.json accepted new Pair/Flip despite unrelated existing issues\n');
     }
-    process.stdout.write('Pair/Flip browser smoke passed\n');
-  }finally{ws?.close();chrome.kill();if(path.resolve(profile).startsWith(path.resolve(os.tmpdir())+path.sep+'pair-flip-smoke-')){try{fs.rmSync(profile,{recursive:true,force:true});}catch{}}}
+    const legacySave=await evalJs(`(async()=>{
+      document.getElementById('btnNewLegacy').click();
+      chart.metadata.charter='QA';
+      placeNote('shift',960,1);
+      placeNote('scramble',1920,6);
+      let saved,path;
+      packageContext={packageKey:'smoke-test',songdata:{format_version:3},rootHandle:{
+        async getDirectoryHandle(directory){
+          return {async getFileHandle(file){
+            path=directory+'/'+file;
+            return {async createWritable(){
+              createNewChart();
+              return {async write(json){saved=JSON.parse(json);},async close(){}};
+            }};
+          }};
+        }
+      }};
+      await exportChart();
+      return {saved,path,currentFormat:chart.format,filename};
+    })()`);
+    assert.equal(legacySave.path,'charts/high.json');
+    assert.equal(legacySave.saved.version,2);
+    assert.deepEqual(legacySave.saved.notes.map(n=>n.type),['shift','scramble']);
+    assert.equal(legacySave.currentFormat,'re-inverse-2d');
+    assert.equal(legacySave.filename,'new_chart.json');
+    process.stdout.write('Pair/Flip browser smoke passed (including legacy MusicPackage write)\n');
+  }finally{ws?.close();chrome.kill();web.close();if(path.resolve(profile).startsWith(path.resolve(os.tmpdir())+path.sep+'pair-flip-smoke-')){try{fs.rmSync(profile,{recursive:true,force:true});}catch{}}}
 })().catch(e=>{console.error(e);process.exitCode=1;});

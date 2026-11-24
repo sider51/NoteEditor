@@ -11,6 +11,7 @@
   el.btnLoad2.addEventListener('click', openChartFile);
   el.fileInput.addEventListener('change', onFileChosen);
   el.btnNew.addEventListener('click', createNewChart);
+  document.getElementById('btnNewLegacy').addEventListener('click',createLegacyChart);
   el.btnPackage.addEventListener('click', selectMusicPackage);
   el.btnExport.addEventListener('click', exportChart);
   el.btnDownload.addEventListener('click', downloadChart);
@@ -33,7 +34,7 @@
       audio:el.btnAudio.disabled,save:el.btnExport.disabled,undo:el.btnUndo.disabled,redo:el.btnRedo.disabled,
       copy:!chart || selectedIds.size===0,paste:!chart || !clipboard?.length,
       mirror:!chart || selectedIds.size===0,delete:!chart || selectedIds.size===0,
-      syntax:!chart,simulator:!chart,'swap-visualize':!chart,invert:!chart,preview:el.btnPreview.disabled
+      syntax:!chart,simulator:!chart||is2DChart(),'swap-visualize':!chart,invert:!chart,preview:el.btnPreview.disabled
     };
     document.querySelectorAll('.app-menu [data-command]').forEach(item=>{item.disabled=!!disabled[item.dataset.command];});
   }
@@ -145,7 +146,7 @@
   function openSettingsModal(){
     el.swapVisualizeToggle.checked = isSwapVisualizeMode;
     el.timelineInvertToggle.checked = isTimelineInverted;
-    el.btnSwapSimulator.disabled = !chart;
+    el.btnSwapSimulator.disabled = !chart || is2DChart();
     el.btnSyntaxCheck.disabled = !chart;
     openAppModal(el.settingsModalOverlay);
   }
@@ -169,34 +170,56 @@
   el.zoomIn.addEventListener('click', ()=>setZoom(zoom*1.25));
   el.zoomOut.addEventListener('click', ()=>setZoom(zoom/1.25));
 
-  el.typeButtons.forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      pendingGimmick=null;
-      selectedType = btn.dataset.type;
-      el.typeButtons.forEach(b=>b.classList.toggle('active', b===btn));
-      syncPreserveVisualToggle();
-    });
+  const noteShortcuts=new Map();
+  el.typeButtons.forEach(button=>{
+    noteShortcuts.set(button.dataset.key,button.dataset.type);
+    button.addEventListener('click',()=>selectType(button.dataset.type));
   });
-  el.modeButtons.forEach(btn=>{
-    btn.addEventListener('click', ()=>{
-      pointerMode = btn.dataset.mode;
-      el.modeButtons.forEach(b=>b.classList.toggle('active', b===btn));
-      syncPreserveVisualToggle();
-      renderHints();
-      drag = null;
-      draw();
+
+  let chosenPointerMode=pointerMode;
+  let altHeld=false;
+  function updatePointerMode(){
+    const next=altHeld
+      ? (chosenPointerMode==='place'?'select':'place')
+      : chosenPointerMode;
+    if(pointerMode!==next)pendingGimmick=null;
+    pointerMode=next;
+    el.modeButtons.forEach(button=>{
+      const active=button.dataset.mode===pointerMode;
+      button.classList.toggle('active',active);
+      button.setAttribute('aria-pressed',String(active));
     });
-  });
+    syncPreserveVisualToggle();
+    renderHints();
+    if(chart) draw();
+  }
+
+  el.modeButtons.forEach(button=>button.addEventListener('click',()=>{
+    chosenPointerMode=button.dataset.mode;
+    updatePointerMode();
+  }));
+  window.addEventListener('keydown',event=>{
+    if(event.key!=='Alt'||event.ctrlKey||event.metaKey||!chart||document.querySelector('.modal-overlay.open'))return;
+    event.preventDefault();
+    if(!altHeld){altHeld=true;updatePointerMode();}
+  },true);
+  const releaseAltMode=()=>{
+    if(altHeld){altHeld=false;updatePointerMode();}
+  };
+  window.addEventListener('keyup',event=>{if(event.key==='Alt')releaseAltMode();},true);
+  window.addEventListener('blur',releaseAltMode);
 
   function renderHints(){
     el.hintTitle.textContent = '操作（'+(pointerMode==='place'?'配置モード':'選択モード')+'）';
-    el.hintBody.innerHTML = HINTS[pointerMode].map(([k,v])=>
+    const hints=is2DChart()&&pointerMode==='place'?HINTS.place.map(([k,v])=>[k==='PAIR / FLIP'?'SWAP / FLIP':k,v]):HINTS[pointerMode];
+    el.hintBody.innerHTML = hints.map(([k,v])=>
       `<div class="hint-row"><span>${k}</span><span>${v}</span></div>`
     ).join('');
   }
   renderHints();
   window.addEventListener('message',event=>{
     if(event.origin!==location.origin || event.data?.kind!=='noteeditor-v1-selection') return;
+    if(is2DChart()){showAppMessage('旧譜面の選択を受け取るには、旧 RICF-1 v2 譜面を開いてください。');return;}
     const notes=event.data.notes;
     if(!chart || !Array.isArray(notes)) return;
     const allowed=notes.filter(n=>['tap','trace','hold','shift','scramble'].includes(n.type));
@@ -207,19 +230,10 @@
     beginPasteFromClipboard();
     showAppMessage(`${allowed.length} 件を受信しました。貼り付け先を選んでください。旧Swap ${event.data.excluded||0} 件は除外しました。`);
   });
-  if(typeof require==='function'){
-    try{require('electron').ipcRenderer.on('legacy-selection',(_,payload)=>{
-      const notes=(payload.notes||[]).filter(n=>['tap','trace','hold','shift','scramble'].includes(n.type));
-      if(!chart||!notes.length)return;
-      const base=Math.min(...notes.map(n=>n.tick)),anchor=notes[0].lane;
-      clipboard=notes.map(n=>({...n,visualLane:n.lane,dTick:n.tick-base,dEndTick:n.endTick==null?null:n.endTick-base,dVisualLane:n.lane-anchor}));
-      beginPasteFromClipboard();showAppMessage(`${notes.length} 件を受信しました。貼り付け先を選んでください。`);
-    });}catch{}
-  }
 
   function copySelectionToClipboard(){
     if(!chart || selectedIds.size===0) return;
-    for(const n of chart.notes)if(selectedIds.has(n.id)&&n.type==='pair_swap')chart.notes.filter(p=>p.type==='pair_swap'&&p.tick===n.tick).forEach(p=>selectedIds.add(p.id));
+    for(const n of chart.notes)if(selectedIds.has(n.id)&&n.type==='pair_swap')swapPartners(n).forEach(p=>selectedIds.add(p.id));
     const sel=Array.from(selectedIds).map(id=>chart.notes.find(n=>n.id===id)).filter(Boolean)
       .map(note=>({note,visualLane:getVisualLane(note)}));
     sel.sort((a,b)=>a.note.tick-b.note.tick || a.visualLane-b.visualLane || a.note.id-b.note.id);
@@ -239,9 +253,18 @@
   }
 
   document.addEventListener('keydown', (e)=>{
-    if(document.querySelector('.modal-overlay.open')) return;
-    const tag = (document.activeElement && document.activeElement.tagName) || '';
-    const inField = tag==='INPUT' || tag==='TEXTAREA' || tag==='SELECT';
+    if(e.defaultPrevented)return;
+    const modal=document.querySelector('.modal-overlay.open');
+    const target=e.target instanceof Element?e.target:document.activeElement;
+    const inField=target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+    if(e.code==='Space' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey &&
+       (!inField || target===el.seekBar) && (!modal || modal===el.previewModalOverlay) &&
+       !target?.closest('.app-menu,.menu-trigger') && audio.src){
+      e.preventDefault();
+      if(!e.repeat)void togglePlay();
+      return;
+    }
+    if(modal)return;
     if(e.key==='Escape' && menuShells.some(shell=>!shell.querySelector('.app-menu').hidden)){
       closeMenus(true);
       return;
@@ -273,13 +296,10 @@
       draw();
       return;
     }
-    if(e.key==='1'){ selectType('tap'); }
-    else if(e.key==='2'){ selectType('hold'); }
-    else if(e.key==='3'){ selectType('trace'); }
-    else if(e.key==='4'){ selectType('pair_swap'); }
-    else if(e.key==='5'){ selectType('shift'); }
-    else if(e.key==='6'){ selectType('scramble'); }
-    else if(e.key==='7'){ selectType('flip'); }
+    if(noteShortcuts.has(e.key) && !e.ctrlKey && !e.metaKey){
+      e.preventDefault();
+      selectType(noteShortcuts.get(e.key));
+    }
     else if(e.key==='Escape'){ pendingGimmick=null;clearSelection(); draw(); updateInspector(); }
     else if(e.key==='Delete' || e.key==='Backspace'){
       if(selectedIds.size>0){ e.preventDefault(); deleteSelected(); }
@@ -308,16 +328,19 @@
     else if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='y'){
       e.preventDefault(); redo();
     }
-    else if(e.code==='Space'){
-      if(audio.src){ e.preventDefault(); togglePlay(); }
-    }
   });
 
-  function selectType(t){
+  function selectType(t,redraw=true){
+    if(is2DChart()&&(t==='shift'||t==='scramble'))return;
     pendingGimmick=null;
     selectedType = t;
-    el.typeButtons.forEach(b=>b.classList.toggle('active', b.dataset.type===t));
+    el.typeButtons.forEach(button=>{
+      const active=button.dataset.type===t;
+      button.classList.toggle('active',active);
+      button.setAttribute('aria-pressed',String(active));
+    });
     syncPreserveVisualToggle();
+    if(redraw&&chart)draw();
   }
 
   function setZoom(z, opts){

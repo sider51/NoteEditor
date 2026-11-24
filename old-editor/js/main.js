@@ -182,9 +182,6 @@
     if(event.origin!==location.origin || event.data?.kind!=='noteeditor-v1-open') return;
     loadChart(event.data.data,event.data.name);
   });
-  if(typeof require==='function'){
-    try{require('electron').ipcRenderer.on('legacy-chart',(_,payload)=>loadChart(payload.data,payload.name));}catch{}
-  }
   const transfer=document.createElement('button');
   transfer.textContent='選択を新エディタへコピー';
   transfer.title='旧Swap以外の選択ノーツを新エディタへ送ります';
@@ -194,9 +191,6 @@
     const allowed=notes.filter(n=>n.type!=='swap');
     if(!allowed.length){showAppMessage('移せるノーツが選択されていません。旧Swapは移送できません。');return;}
     const payload={kind:'noteeditor-v1-selection',notes:allowed,excluded:notes.length-allowed.length};
-    if(typeof require==='function'){
-      try{require('electron').ipcRenderer.send('legacy-selection',payload);return;}catch{}
-    }
     if(window.opener && !window.opener.closed) window.opener.postMessage(payload,location.origin);
     showAppToast(`${allowed.length} 件を新エディタへ送りました。旧Swap ${payload.excluded} 件は除外しました。`);
   });
@@ -222,9 +216,18 @@
   }
 
   document.addEventListener('keydown', (e)=>{
-    if(document.querySelector('.modal-overlay.open')) return;
-    const tag = (document.activeElement && document.activeElement.tagName) || '';
-    const inField = tag==='INPUT' || tag==='TEXTAREA' || tag==='SELECT';
+    if(e.defaultPrevented)return;
+    const modal=document.querySelector('.modal-overlay.open');
+    const target=e.target instanceof Element?e.target:document.activeElement;
+    const inField=target?.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"])');
+    if(e.code==='Space' && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey &&
+       (!inField || target===el.seekBar) && (!modal || modal===el.previewModalOverlay) &&
+       !target?.closest('.app-menu,.menu-trigger') && audio.src){
+      e.preventDefault();
+      if(!e.repeat)void togglePlay();
+      return;
+    }
+    if(modal)return;
     if(e.key==='Escape' && menuShells.some(shell=>!shell.querySelector('.app-menu').hidden)){
       closeMenus(true);
       return;
@@ -289,9 +292,6 @@
     }
     else if((e.ctrlKey||e.metaKey) && e.key.toLowerCase()==='y'){
       e.preventDefault(); redo();
-    }
-    else if(e.code==='Space'){
-      if(audio.src){ e.preventDefault(); togglePlay(); }
     }
   });
 

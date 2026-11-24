@@ -80,13 +80,13 @@
   function applyGimmickEdit(mutator, tick, preserve){
     const original=JSON.parse(JSON.stringify(chart.notes));
     const proposed=JSON.parse(JSON.stringify(chart.notes));
-    const baselineTimeline=new Set(PairFlipRules.timeline(original).errors);
+    const baselineTimeline=new Set(PairFlipRules.timeline(original,is2DChart()).errors);
     const baselineValidation=new Set(validateGimmickNotes(original));
     const result=mutator(proposed);
     if(result===false) return false;
     const oldById=new Map(original.map(n=>[n.id,n]));
     const editedIds=proposed.filter(n=>oldById.has(n.id)&&JSON.stringify(n)!==JSON.stringify(oldById.get(n.id))).map(n=>n.id);
-    const errors=(preserve ? PairFlipRules.preserveLater(original,proposed,tick,editedIds) : PairFlipRules.timeline(proposed).errors)
+    const errors=(preserve ? PairFlipRules.preserveLater(original,proposed,tick,editedIds,is2DChart()) : PairFlipRules.timeline(proposed,is2DChart()).errors)
       .filter(issue=>!baselineTimeline.has(issue));
     if(errors.length){showAppMessage(errors[0]);return false;}
     const validation=validateGimmickNotes(proposed).filter(issue=>!baselineValidation.has(issue));
@@ -98,10 +98,10 @@
 
   function placePair(tick,firstLane,secondLane,preserve){
     if(firstLane===secondLane) return false;
-    const id=nextId();
+    const id=nextId(), pair=is2DChart()?{pair:nextPairKey(id)}:{};
     const ok=applyGimmickEdit(notes=>notes.push(
-      {id,tick,lane:firstLane,type:'pair_swap',size:1},
-      {id:id+1,tick,lane:secondLane,type:'pair_swap',size:1}
+      {id,tick,lane:firstLane,type:'pair_swap',size:1,...pair},
+      {id:id+1,tick,lane:secondLane,type:'pair_swap',size:1,...pair}
     ),tick,preserve);
     if(ok){clearSelection();selectedIds.add(id);selectedIds.add(id+1);updateInspector();draw();}
     return ok;
@@ -130,20 +130,29 @@
       if(!applyGimmickEdit(notes=>notes.push({id,tick,lane:6,type,size:1}),tick,preserve))return null;
       selectOnly(id);updateInspector();return chart.notes.find(n=>n.id===id);
     }
-    pushHistory();
     const n = { id: nextId(), tick, lane, type, size:1 };
     if(type==='hold' || type==='shift'){ n.endTick = tick + snapTicks()*MIN_HOLD_LEN_UNITS; }
+    if(!commitNotePlacement(n))return null;
+    return n;
+  }
+
+  function commitNotePlacement(n){
+    if(is2DChart()){
+      const errors=validateGimmickNotes([...chart.notes,n]);
+      if(errors.length){showAppMessage(errors[0]);return false;}
+    }
+    pushHistory();
     chart.notes.push(n);
     selectOnly(n.id);
     resizeCanvas(); draw(); updateNoteCounts(); updateInspector(); updateFooterCounts();
-    return n;
+    return true;
   }
 
   function deleteNoteById(id){
     const target=chart.notes.find(n=>n.id===id);
     if(target && ['pair_swap','flip','scramble'].includes(target.type)){
-      const ids=target.type==='pair_swap'?chart.notes.filter(n=>n.type==='pair_swap'&&n.tick===target.tick).map(n=>n.id):[id];
-      if(applyGimmickEdit(notes=>{for(let i=notes.length-1;i>=0;i--)if(ids.includes(notes[i].id))notes.splice(i,1);},target.tick,!!el.preserveVisualToggle?.checked))ids.forEach(i=>selectedIds.delete(i));
+      const ids=target.type==='pair_swap'?swapPartners(target).map(n=>n.id):[id];
+      if(applyGimmickEdit(notes=>{for(let i=notes.length-1;i>=0;i--)if(ids.includes(notes[i].id))notes.splice(i,1);},target.tick,!!el.preserveVisualToggle?.checked)){ids.forEach(i=>selectedIds.delete(i));updateInspector();draw();}
       return;
     }
     pushHistory();
@@ -155,7 +164,7 @@
   function deleteSelected(){
     if(selectedIds.size===0) return;
     const ids=new Set(selectedIds);
-    for(const n of chart.notes)if(ids.has(n.id)&&n.type==='pair_swap')chart.notes.filter(p=>p.type==='pair_swap'&&p.tick===n.tick).forEach(p=>ids.add(p.id));
+    for(const n of chart.notes)if(ids.has(n.id)&&n.type==='pair_swap')swapPartners(n).forEach(p=>ids.add(p.id));
     const gimmicks=chart.notes.filter(n=>ids.has(n.id)&&['pair_swap','flip','scramble'].includes(n.type));
     if(gimmicks.length){
       const tick=Math.min(...gimmicks.map(n=>n.tick));
@@ -185,6 +194,7 @@
   function commitPaste() {
     if(!drag || drag.mode!=='paste' || !drag.items) return;
     const proposed=JSON.parse(JSON.stringify(chart.notes)),newIds=[];
+    const pairs=new Map(),reserved=new Set(proposed.map(n=>n.pair));
     let failure='';
     drag.items.forEach(item => {
       if(failure)return;
@@ -202,6 +212,10 @@
       if(doesHoldCrossScramble(n.type, n.tick, n.endTick)){failure='Hold / Shift が Scramble をまたぎます。';return;}
       if(item.direction) n.direction = drag.flipped ? (item.direction==='left'?'right':'left') : item.direction;
       if(item.steps!=null) n.steps=item.steps;
+      if(is2DChart()&&item.type==='pair_swap'&&item.pair){
+        if(!pairs.has(item.pair))pairs.set(item.pair,nextPairKey(newId,reserved));
+        n.pair=pairs.get(item.pair);
+      }
       if(item.mutatorData) n.mutatorData=JSON.parse(JSON.stringify(item.mutatorData));
       
       proposed.push(n);
@@ -220,7 +234,7 @@
   }
 
   async function runSwapSimulator() {
-    if(!chart)return;
+    if(!chart||is2DChart())return;
     if(!await showAppConfirm('現在の物理レーン番号で作った譜面を、v2 の論理レーン番号へ変換します。Undo で戻せます。','Lane Simulator','変換する'))return;
     const proposed=JSON.parse(JSON.stringify(chart.notes));
     let slots=PairFlipRules.normal();
@@ -241,7 +255,7 @@
 
   function mirrorSelected() {
     if(selectedIds.size === 0) return;
-    for(const n of chart.notes)if(selectedIds.has(n.id)&&n.type==='pair_swap')chart.notes.filter(p=>p.type==='pair_swap'&&p.tick===n.tick).forEach(p=>selectedIds.add(p.id));
+    for(const n of chart.notes)if(selectedIds.has(n.id)&&n.type==='pair_swap')swapPartners(n).forEach(p=>selectedIds.add(p.id));
     const before=JSON.parse(JSON.stringify(chart.notes));
     pushHistory();
     const occupied = new Set();

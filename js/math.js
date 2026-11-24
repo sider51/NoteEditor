@@ -34,6 +34,11 @@
     (chart.timing.scrolls||[]).forEach(s=>m=Math.max(m,s.tick||0,s.endTick||0));
     (chart.timing.timeSignatures||[]).forEach(t=>m=Math.max(m,t.tick||0));
 
+    if(is2DChart()){
+      const endTick=secondsToTick(chart.metadata.durationSeconds);
+      if(Number.isFinite(endTick))m=Math.max(m,Math.min(endTick,2147483647));
+    }
+
     // 音声が読み込まれている場合は、曲の総尺そのものから最大Tickを算出してキャンバスを伸ばす
     const durationSec = audioDurationSec();
     if (durationSec > 0) {

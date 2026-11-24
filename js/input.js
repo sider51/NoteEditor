@@ -2,19 +2,14 @@
   // ---------------------------------------------------------------
   el.gridCanvas.addEventListener('contextmenu', (e)=>{
     e.preventDefault();
+    if(!chart)return;
     const hit = hitTest(e.offsetX, e.offsetY + (el.scrollWrap ? el.scrollWrap.scrollTop : 0));
     if(hit) deleteNoteById(hit.note.id);
   });
 
   el.gridCanvas.addEventListener('mousedown', (e)=>{
-    if(e.button!==0) return;
+    if(e.button!==0||!chart) return;
     const x=e.offsetX, y=e.offsetY + (el.scrollWrap ? el.scrollWrap.scrollTop : 0);
-    for(const n of (chart?.notes||[]))if(n.type==='flip' && selectedIds.has(n.id)){
-      const route=flipDisplayRoute(n);
-      if(route && Math.abs(y-tickToY(n.tick))<12 && Math.abs(x-(laneToX(route.toDisplay)+LANE_W/2))<18){
-        drag={mode:'flip-target',id:n.id,targetSlot:route.toDisplay};return;
-      }
-    }
     const waveformLeft = laneToX(laneCount) + 30;
     if(x >= waveformLeft && x <= waveformLeft + 80){
       seekAudioToTick(yToTick(y));
@@ -31,10 +26,23 @@
       return;
     }
 
-    if(pointerMode==='place' && (selectedType==='pair_swap' || selectedType==='flip')){
-      const tick=snapTick(yToTick(y)),slot=xToLane(x);
-      if(slot<0 || slot>5)return;
-      if(!pendingGimmick || pendingGimmick.type!==selectedType || pendingGimmick.tick!==tick){
+    let hit=hitTest(x,y);
+    const tick=snapTick(yToTick(y)),slot=xToLane(x);
+    const continuing=pendingGimmick?.type===selectedType && pendingGimmick.tick===tick;
+    const flipTarget=continuing && selectedType==='flip' && slot!==pendingGimmick.slot &&
+      hit?.note.tick===tick && ['tap','trace'].includes(hit.note.type);
+
+    if(!hit&&!continuing){
+      for(const n of chart.notes)if(n.type==='flip'&&selectedIds.has(n.id)){
+        const route=flipDisplayRoute(n);
+        if(route && Math.abs(y-tickToY(n.tick))<12 && Math.abs(x-(laneToX(route.toDisplay)+LANE_W/2))<18){
+          drag={mode:'flip-target',id:n.id,targetSlot:route.toDisplay};return;
+        }
+      }
+    }
+    if(pointerMode==='place' && (!hit||flipTarget) && (selectedType==='pair_swap' || selectedType==='flip')){
+      if(x>=laneToX(laneCount))return;
+      if(!continuing){
         pendingGimmick={type:selectedType,tick,slot};
         draw();return;
       }
@@ -52,10 +60,9 @@
       pendingGimmick=null;draw();return;
     }
 
-    let hit = hitTest(x,y);
+    if(hit)pendingGimmick=null;
     if(pointerMode==='place' && hit){
-      const tick=snapTick(yToTick(y));
-      const lane=getInternalLaneForNewNote(xToLane(x),selectedType,tick);
+      const lane=getInternalLaneForNewNote(slot,selectedType,tick);
       if((selectedType==='scramble' && hit.note.type!=='scramble') ||
          (hit.note.type==='scramble' && selectedType!=='scramble' && !isNoteOccupied(tick,lane,selectedType))){
         hit=null;
@@ -64,7 +71,7 @@
 
     if(pointerMode==='select'){
       if(hit){
-        if(e.altKey){ selectSameType(hit.note.type); lastClickedId=hit.note.id; }
+        if(e.shiftKey && (e.ctrlKey||e.metaKey)){ selectSameType(hit.note.type); lastClickedId=hit.note.id; }
         else if(e.shiftKey){ selectRange(hit.note.id); }
         else if(e.ctrlKey || e.metaKey){ toggleSelect(hit.note.id); }
         else {
@@ -86,9 +93,8 @@
     } else {
       // placement mode
       if(hit){
-        if(hit.note.type==='pair_swap')chart.notes.filter(n=>n.type==='pair_swap'&&n.tick===hit.note.tick).forEach(n=>selectedIds.add(n.id));
         selectOnly(hit.note.id);
-        if(hit.note.type==='pair_swap')chart.notes.filter(n=>n.type==='pair_swap'&&n.tick===hit.note.tick).forEach(n=>selectedIds.add(n.id));
+        if(hit.note.type==='pair_swap')swapPartners(hit.note).forEach(n=>selectedIds.add(n.id));
         updateInspector();
         if((hit.note.type==='hold' || hit.note.type==='shift') && hit.zone==='end'){
           drag = {mode:'resize-hold', note:hit.note, originalEndTick:hit.note.endTick, snapshotTaken:false};
@@ -98,8 +104,8 @@
         draw();
         return;
       }
+      if(x>=laneToX(laneCount))return;
       const rawLane = xToLane(x);
-      const tick = snapTick(yToTick(y));
       const lane = getInternalLaneForNewNote(rawLane, selectedType, tick);
       if (!isValidPlacement(selectedType, lane)) return;
       if (isNoteOccupied(tick, lane, selectedType)) return;
@@ -113,7 +119,7 @@
   });
 
   function beginGroupDrag(x,y,grabNote){
-    if(grabNote.type==='pair_swap')chart.notes.filter(n=>n.type==='pair_swap'&&n.tick===grabNote.tick).forEach(n=>selectedIds.add(n.id));
+    if(grabNote.type==='pair_swap')swapPartners(grabNote).forEach(n=>selectedIds.add(n.id));
     const items = new Map();
     selectedIds.forEach(id=>{
       const n = chart.notes.find(n=>n.id===id);
@@ -228,7 +234,7 @@
     if(drag.mode==='group-move' && drag.snapshotTaken){
       const moved=chart.notes.filter(n=>drag.items.has(n.id)&&['pair_swap','flip','scramble'].includes(n.type));
       const tick=Math.min(...moved.map(n=>n.tick),...Array.from(drag.items.values()).map(n=>n.tick));
-      const errors=drag.preserve&&moved.length?PairFlipRules.preserveLater(drag.beforeNotes,chart.notes,tick,[...drag.items.keys()]):validateGimmickNotes(chart.notes);
+      const errors=drag.preserve&&moved.length?PairFlipRules.preserveLater(drag.beforeNotes,chart.notes,tick,[...drag.items.keys()],is2DChart()):validateGimmickNotes(chart.notes);
       const allErrors=drag.rejected?['選択ノーツの一部を移動できません。操作を取り消しました。']:errors.length?errors:validateGimmickNotes(chart.notes);
       if(allErrors.length){chart.notes=drag.beforeNotes;history.pop();rebuildLaneStates();showAppMessage(allErrors[0]);}
     }
@@ -241,12 +247,11 @@
         draw();
         return;
       }
-      pushHistory();
-      // ここのノーツ作成時もflagsを削除してるよ
-      const n = { id: nextId(), tick:drag.startTick, endTick, lane:drag.lane, type:drag.type || 'hold', size:1 };
-      chart.notes.push(n);
-      selectOnly(n.id);
-      updateNoteCounts(); updateInspector(); updateFooterCounts();
+      commitNotePlacement({id:nextId(),tick:drag.startTick,endTick,lane:drag.lane,type:drag.type||'hold',size:1});
+    } else if(drag.mode==='resize-hold' && is2DChart()){
+      const errors=validateGimmickNotes(chart.notes);
+      if(errors.length){drag.note.endTick=drag.originalEndTick;if(drag.snapshotTaken)history.pop();showAppMessage(errors[0]);}
+      updateHistoryButtons();updateInspector();
     } else if(drag.mode==='resize-hold' && doesHoldCrossScramble(drag.note.type, drag.note.tick, drag.note.endTick)){
       drag.note.endTick = drag.originalEndTick;
       showAppMessage('HOLD/SHIFTはSCRAMBLEをまたぐように変更できません。');

@@ -8,7 +8,8 @@ function appendTimingRow(kind, tick, value, source){
   row.querySelector('.timing-value-label').prepend(document.createTextNode(kind === 'bpms' ? 'BPM' : '倍率'));
   row.querySelector('.timing-tick').value = String(tick);
   row.querySelector('.timing-value').value = String(value);
-  if(kind === 'scrolls'){
+  if(is2DChart())row.querySelector('.scroll-mode-label').remove();
+  if(kind === 'scrolls' && !is2DChart()){
     const mode = row.querySelector('.timing-mode');
     mode.value = source && source.endTick > 0 ? 'fade' : 'step';
     row.querySelector('.timing-end').value = mode.value === 'fade' ? String(source.endTick) : '';
@@ -61,7 +62,7 @@ function saveTimingEditor(){
     if(kind === 'bpms') next.bpms.push({tick,bpm:value});
     else {
       const entry = {tick,speed:value};
-      if(row.querySelector('.timing-mode').value === 'fade'){
+      if(row.querySelector('.timing-mode')?.value === 'fade'){
         const endText = row.querySelector('.timing-end').value.trim();
         const endTick = Number(endText);
         if(endText === '' || !Number.isInteger(endTick) || endTick <= tick){ showAppMessage(`Scroll Tick ${tick} の終了Tickは開始より大きい整数にしてください。`); return; }
@@ -73,7 +74,7 @@ function saveTimingEditor(){
   }
   if(!seen.bpms.has(0)){ showAppMessage('Tick 0 の BPM が必要です。'); return; }
   for(const kind of ['bpms','scrolls']) next[kind].sort((a,b)=>a.tick-b.tick);
-  const timingErrors = validateScrollEvents(next.scrolls);
+  const timingErrors = is2DChart()?Chart2D.timingIssues(next.bpms,next.scrolls):validateScrollEvents(next.scrolls);
   if(timingErrors.length){ showAppMessage(timingErrors.join(' / ')); return; }
   pushHistory();
   chart.timing.bpms = next.bpms;

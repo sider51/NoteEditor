@@ -319,11 +319,11 @@
       const topTime = audioTimeForTick(Math.min(topTick,bottomTick));
       const bottomTime = audioTimeForTick(Math.max(topTick,bottomTick));
 
-      let startIndex = Math.max(0, Math.floor(topTime / 0.01));
-      let endIndex = Math.min(waveformData.length, Math.ceil(bottomTime / 0.01) + 1);
+      let startIndex = Math.max(0, Math.floor(topTime / waveformBucketSeconds));
+      let endIndex = Math.min(waveformData.length, Math.ceil(bottomTime / waveformBucketSeconds) + 1);
 
       for (let i = startIndex; i < endIndex; i++) {
-        const time = i * 0.01;
+        const time = waveformData[i].time;
         const tick = tickForAudioTime(time);
         if (tick > maxTick + 1000) break;
         const y = tickToY(tick);

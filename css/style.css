@@ -1,6 +1,10 @@
 /* -------------------------------------------------------------
      テーマ変数定義（デフォルトはダークモード）
   ------------------------------------------------------------- */
+  body.chart-2d .legacy-package-picker,
+  body:not(.legacy-chart) .legacy-chart-control,
+  body.legacy-chart .chart-2d-control { display: none; }
+
   :root {
     --bg: #090d14;
     --panel: #111722;
@@ -19,8 +23,8 @@
     --hold: #55C8F2;
     --hold-fill: rgba(85, 200, 242, 0.26);
     --trace: #B8C5D4;
-    --swap: #C49AF7;
-    --flip: #90E2B4;
+    --swap: #FF737C;
+    --flip: #C49AF7;
     --shift: #F3DA75;
     --scramble: #FF887F;
     --danger: #FF887F;
@@ -116,7 +120,7 @@
   .type-btn[data-type="tap"].active{border-bottom-color:var(--tap);}
   .type-btn[data-type="hold"].active{border-bottom-color:var(--hold);}
   .type-btn[data-type="trace"].active{border-bottom-color:var(--trace);}
-  .type-btn[data-type="swap"].active{border-bottom-color:var(--swap);}
+  .type-btn[data-type="pair_swap"].active{border-bottom-color:var(--swap);}
   .type-btn[data-type="shift"].active{border-bottom-color:var(--shift);}
   .type-btn[data-type="scramble"].active{border-bottom-color:var(--scramble);}
   .mode-btn{border:0;background:transparent;}
@@ -136,8 +140,8 @@
     background:var(--panel);border-top:1px solid var(--panel-border);flex-shrink:0;min-height:52px;
   }
   .transport.disabled .time,.transport.disabled #seekBar{opacity:0.52;}
-  .transport .time{font-family:var(--mono);font-size:12px;color:var(--text);min-width:116px;text-align:center;}
-  .transport input[type=range]{flex:1;accent-color:var(--tap);}
+  .transport .time{font-family:var(--mono);font-size:12px;color:var(--text);font-variant-numeric:tabular-nums;white-space:nowrap;text-align:center;}
+  .transport input[type=range]{flex:1;min-width:0;accent-color:var(--tap);}
   .transport #audioFileLabel{max-width:160px;}
   .playbtn{width:38px;height:38px;}
 
@@ -262,6 +266,9 @@
   .app-dialog #appDialogMessage{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.65;color:var(--text-dim);margin:0;}
   .app-dialog .danger-outline{width:auto;}
   .app-toast{position:fixed;right:18px;bottom:44px;z-index:90;max-width:min(480px,calc(100vw - 36px));padding:11px 15px;background:var(--panel-raised);border:1px solid var(--accent);border-radius:6px;color:var(--text);box-shadow:0 8px 28px rgba(0,0,0,.45);opacity:0;pointer-events:none;transform:translateY(8px);transition:opacity .16s,transform .16s;}
+  @media (prefers-reduced-motion: reduce){
+    button,.app-toast{transition:none;}
+  }
   .app-toast.show{opacity:1;transform:translateY(0);}
   .validation-results{margin-top:12px;padding:12px;max-height:180px;overflow:auto;background:var(--input-bg);border:1px solid var(--panel-border);border-radius:6px;color:var(--text-dim);font-size:12px;line-height:1.6;white-space:pre-wrap;}
 

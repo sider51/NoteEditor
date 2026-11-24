@@ -9,7 +9,6 @@ const { pathToFileURL } = require('node:url');
 const assert = require('node:assert/strict');
 
 const chromePath = process.env.CHROME_PATH || 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe';
-const electronPath = process.env.ELECTRON_PATH;
 const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 async function freePort(){
@@ -36,15 +35,7 @@ async function main(){
   const port = await freePort();
   const profile = fs.mkdtempSync(path.join(os.tmpdir(),'noteeditor-browser-'));
   const pageUrl = pathToFileURL(path.join(__dirname,'../old-editor/index.html')).href;
-  const electronEnv = {...process.env};
-  delete electronEnv.ELECTRON_RUN_AS_NODE;
-  const browser = electronPath
-    ? spawn(electronPath,['--no-sandbox','--autoplay-policy=no-user-gesture-required',
-      '--disable-background-media-suspend','--disable-renderer-backgrounding',
-      '--disable-background-timer-throttling',`--remote-debugging-port=${port}`,
-      '--remote-allow-origins=*',`--user-data-dir=${profile}`,
-      path.join(__dirname,'../windows_app')],{windowsHide:true,stdio:'ignore',env:electronEnv})
-    : spawn(chromePath,[
+  const browser = spawn(chromePath,[
       '--headless=new','--disable-gpu','--no-first-run','--disable-extensions',
       '--no-sandbox','--autoplay-policy=no-user-gesture-required',`--remote-debugging-port=${port}`,'--remote-allow-origins=*',
       `--user-data-dir=${profile}`,pageUrl,
@@ -59,9 +50,6 @@ async function main(){
         if(page) break;
       } catch {}
       await pause(100);
-    }
-    if(!page && electronPath){
-      try{ console.error('Electron targets:',(await (await fetch(`http://127.0.0.1:${port}/json/list`)).json()).map(entry=>entry.url)); }catch(error){ console.error('Electron debugger:',error.message,'exit:',browser.exitCode); }
     }
     assert.ok(page,'Editor page target did not open');
     socket = new WebSocket(page.webSocketDebuggerUrl);
@@ -92,7 +80,6 @@ async function main(){
       await pause(100);
     }
     assert.ok(ready,'Editor scripts did not initialize');
-    if(electronPath) await call('Page.bringToFront');
     const result = await evaluate(`(async()=>{
       createNewChart();
       openTimingEditor();
@@ -222,13 +209,9 @@ async function main(){
         paused:audio.paused,visibility:document.visibilityState,rafHandle};
     })()`);
     console.log('Playback checks:',playback);
-    if(playback.visibility==='visible') {
-      for(const key of ['advancing','follow','aligned']) assert.equal(playback[key],true,`playback ${key}`);
-      assert.ok(playback.maxFrameError<2,`playback frame tracking ${playback.maxFrameError}px`);
-    } else {
-      assert.ok(electronPath,`Unexpected hidden browser target: ${playback.visibility}`);
-      console.log('Electron live playback RAF checks skipped: CDP target is hidden');
-    }
+    assert.equal(playback.visibility,'visible');
+    for(const key of ['advancing','follow','aligned']) assert.equal(playback[key],true,`playback ${key}`);
+    assert.ok(playback.maxFrameError<2,`playback frame tracking ${playback.maxFrameError}px`);
     const performanceCheck = await evaluate(`(()=>{
       createNewChart();
       chart.notes=Array.from({length:1800},(_,i)=>({id:i+1,tick:960+i*240,lane:i%6,type:'tap',size:1}));

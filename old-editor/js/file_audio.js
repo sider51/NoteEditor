@@ -1,6 +1,17 @@
 
   let nextHitSoundIndex = 0;
   let lastHitSoundTime = -1;
+  const waveformBucketSeconds = 0.005;
+  const scheduledHitSounds = new Set();
+
+  function resetHitSounds(time=0){
+    for(const sound of scheduledHitSounds) sound.stop();
+    scheduledHitSounds.clear();
+    lastHitSoundTime = -1;
+    const notes = chart ? sortedNotes() : [];
+    const index = notes.findIndex(n => audioTimeForTick(n.tick) >= time);
+    nextHitSoundIndex = index < 0 ? notes.length : index;
+  }
 
   function scheduleHitSounds(curTime) {
     if (!chart || !chart.notes) return;
@@ -44,6 +55,8 @@
     osc.connect(gain);
     gain.connect(audioCtx.destination);
 
+    scheduledHitSounds.add(osc);
+    osc.onended = () => { scheduledHitSounds.delete(osc); osc.disconnect(); gain.disconnect(); };
     osc.start(time);
     osc.stop(time + 0.05);
   }
@@ -262,16 +275,15 @@
     audioBuffer = null;
     waveformData = null;
     currentAudioTime = 0;
-    nextHitSoundIndex = 0;
-    lastHitSoundTime = -1;
+    resetHitSounds();
     el.audioFileLabel.textContent = '音声未読み込み';
     el.transport.classList.add('disabled');
     el.btnPlayPause.disabled = true;
     el.seekBar.disabled = true;
     el.playbackRateSelect.disabled = true;
-    el.btnPlayPause.innerHTML = '<span class="material-symbols-outlined">play_arrow</span>';
+    updatePlaybackButton(false);
     stopRaf();
-    el.timeLabel.textContent = '00:00 / 00:00';
+    el.timeLabel.textContent = '00:00.000 / 00:00.000';
     el.seekBar.value = 0;
 
     // エディタ情報はJSONから消えたから、今のUIの値を維持するね
@@ -401,36 +413,43 @@
     if (!audioBuffer) return;
     const channelData = audioBuffer.getChannelData(0);
     const sampleRate = audioBuffer.sampleRate;
-    const step = Math.floor(sampleRate / 100); // 100 samples per second (10ms resolution)
     waveformData = [];
-    for (let i = 0; i < channelData.length; i += step) {
-      let min = 0;
-      let max = 0;
-      for (let j = 0; j < step && i + j < channelData.length; j++) {
-        const val = channelData[i + j];
-        if (val < min) min = val;
-        if (val > max) max = val;
+    const framesPerBucket = sampleRate * waveformBucketSeconds;
+    for (let start=0, bucket=0; start<channelData.length; bucket++) {
+      const end = Math.min(channelData.length, Math.floor((bucket+1)*framesPerBucket));
+      let min=0, max=0, peak=start, magnitude=0;
+      for (let frame=start; frame<end; frame++) {
+        const value=channelData[frame];
+        min=Math.min(min,value);
+        max=Math.max(max,value);
+        if(Math.abs(value)>magnitude){magnitude=Math.abs(value);peak=frame;}
       }
-      waveformData.push({ min, max });
+      waveformData.push({min,max,time:peak/sampleRate});
+      start=end;
     }
   }
 
   function onAudioChosen(e){
     const file = e.target.files[0];
     if(!file) return;
+    stopRaf();
     if(audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
     audioObjectUrl = URL.createObjectURL(file);
     const loadGeneration = ++audioLoadGeneration;
     audioBuffer = null;
     waveformData = null;
-    nextHitSoundIndex = 0;
-    lastHitSoundTime = -1;
+    currentAudioTime = 0;
+    seekBarDragging = false;
+    resetHitSounds();
+    updatePlaybackButton(false);
+    el.seekBar.value = '0';
     audio.src = audioObjectUrl;
+    updateTimeLabel();
     if(chart) updateMetaStats();
-    el.audioFileLabel.textContent = file.name + " (Loading waveform...)";
+    el.audioFileLabel.textContent = file.name + '（波形を読み込み中…）';
     el.transport.classList.remove('disabled');
     el.btnPlayPause.disabled = false;
-    el.seekBar.disabled = false;
+    el.seekBar.disabled = true;
     el.playbackRateSelect.disabled = false;
     e.target.value = '';
     if(chart) draw();
@@ -438,7 +457,6 @@
     const reader = new FileReader();
     reader.onload = async (ev) => {
       try {
-        if (audioCtx.state === 'suspended') await audioCtx.resume();
         const decodedBuffer = await audioCtx.decodeAudioData(ev.target.result);
         if(loadGeneration !== audioLoadGeneration) return;
         audioBuffer = decodedBuffer;
@@ -446,15 +464,18 @@
         el.audioFileLabel.textContent = file.name;
         if(chart) draw();
       } catch (err) {
+        if(loadGeneration !== audioLoadGeneration) return;
         console.error('Error decoding audio:', err);
-        el.audioFileLabel.textContent = file.name + " (Waveform failed)";
+        el.audioFileLabel.textContent = file.name + '（波形の読み込みに失敗）';
       }
     };
     reader.readAsArrayBuffer(file);
   }
 
   audio.addEventListener('loadedmetadata', ()=>{
-    el.seekBar.max = String(Math.floor(audio.duration*100));
+    el.seekBar.max = String(Math.round(audio.duration*1000));
+    el.seekBar.disabled = false;
+    updateSeekBar();
     // ここでJSONにメタデータとして長さを保存するのをやめたよ
     updateTimeLabel();
 
@@ -466,88 +487,104 @@
     }
   });
   audio.addEventListener('timeupdate', ()=>{
-    if(!seekBarDragging){ el.seekBar.value = String(Math.floor(audio.currentTime*100)); }
+    if(!seekBarDragging) updateSeekBar();
     updateTimeLabel();
   });
-  let audioContextOffset = 0;
 
-  function syncAudioContext() {
-    if (!audio.paused) {
-      audioContextOffset = audioCtx.currentTime - (audio.currentTime / (audio.playbackRate || 1));
-    }
+
+  function updatePlaybackButton(playing){
+    const action=playing?'一時停止':'再生';
+    el.btnPlayPause.innerHTML='<span class="material-symbols-outlined" aria-hidden="true">'+(playing?'pause':'play_arrow')+'</span>';
+    el.btnPlayPause.setAttribute('aria-label',action);
+    el.btnPlayPause.title=action+'（Space）';
   }
 
-  audio.addEventListener('play', ()=>{
-    syncAudioContext();
-    el.btnPlayPause.innerHTML='<span class="material-symbols-outlined">pause</span>';
+  function updatePlaybackPosition(){
+    currentAudioTime=playbackFrameTime();
+    updateSeekBar();
+    updateTimeLabel();
+    if(chart)draw();
+    drawScrollPreview(currentAudioTime);
+  }
+
+  audio.addEventListener('playing', ()=>{
+    resetHitSounds(audio.currentTime);
+    updatePlaybackButton(true);
     startRaf();
   });
-  audio.addEventListener('seeked', syncAudioContext);
-  audio.addEventListener('ratechange', syncAudioContext);
+  audio.addEventListener('seeking', ()=>{
+    stopRaf();
+    resetHitSounds(audio.currentTime);
+  });
+  audio.addEventListener('seeked', ()=>{
+    updatePlaybackPosition();
+    if(!audio.paused){
+      resetHitSounds(audio.currentTime);
+      startRaf();
+    }
+  });
+  audio.addEventListener('ratechange', ()=>resetHitSounds(audio.currentTime));
 
-  audio.addEventListener('pause', ()=>{ el.btnPlayPause.innerHTML='<span class="material-symbols-outlined">play_arrow</span>'; stopRaf(); currentAudioTime=audio.currentTime||0; draw(); drawScrollPreview(currentAudioTime); });
-  audio.addEventListener('ended', ()=>{ el.btnPlayPause.innerHTML='<span class="material-symbols-outlined">play_arrow</span>'; stopRaf(); currentAudioTime=audio.currentTime||0; draw(); drawScrollPreview(currentAudioTime); });
+  function stopPlayback(){
+    stopRaf();
+    resetHitSounds(audio.currentTime);
+    updatePlaybackButton(false);
+    updatePlaybackPosition();
+  }
+  audio.addEventListener('pause', stopPlayback);
+  audio.addEventListener('ended', stopPlayback);
+  audio.addEventListener('waiting', ()=>{
+    stopRaf();
+    resetHitSounds(audio.currentTime);
+    updatePlaybackPosition();
+  });
 
   el.btnPlayPause.addEventListener('click', togglePlay);
-  function togglePlay(){
+  async function togglePlay(){
     if(!audio.src) return;
-    if(audio.paused){
-      // Reset hit sound index
-      const curTick = tickForAudioTime(audio.currentTime||0);
-      const sorted = sortedNotes();
-      nextHitSoundIndex = sorted.findIndex(n => n.tick >= curTick);
-      if (nextHitSoundIndex === -1) nextHitSoundIndex = sorted.length;
+    if(!audio.paused){audio.pause();return;}
+    try {
+      if(audioCtx.state==='suspended') void audioCtx.resume().catch(()=>{});
+      await audio.play();
+    } catch(error){
+      if(error.name!=='AbortError') showAppMessage('音声を再生できません。音声ファイルを読み込み直してください。');
     }
-    if(!audio.src) return;
-    if(audioCtx.state === 'suspended') audioCtx.resume();
-    if(audio.paused) audio.play(); else audio.pause();
   }
 
-  el.seekBar.addEventListener('mousedown', ()=>{ seekBarDragging = true; });
+  el.seekBar.addEventListener('pointerdown', ()=>{ seekBarDragging = true; });
+  window.addEventListener('pointerup', ()=>{ seekBarDragging = false; });
+  window.addEventListener('pointercancel', ()=>{ seekBarDragging = false; });
   el.seekBar.addEventListener('input', ()=>{
-    if(!audio.src) return;
-    audio.currentTime = parseFloat(el.seekBar.value)/100;
-    currentAudioTime = audio.currentTime;
-    nextHitSoundIndex = sortedNotes().findIndex(n => audioTimeForTick(n.tick) >= currentAudioTime);
-    if(nextHitSoundIndex < 0) nextHitSoundIndex = (chart && chart.notes || []).length;
-    updateTimeLabel();
-    draw();
-    drawScrollPreview(currentAudioTime);
+    if(!audio.src || !Number.isFinite(audio.duration))return;
+    seekAudioTime(Number(el.seekBar.value)/1000);
   });
-  el.seekBar.addEventListener('change', ()=>{ seekBarDragging = false; });
 
   function fmtTime(sec){
     if(!isFinite(sec) || sec<0) sec = 0;
-    const m = Math.floor(sec/60), s = Math.floor(sec%60);
-    return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+    const milliseconds=Math.round(sec*1000);
+    const m=Math.floor(milliseconds/60000), s=Math.floor(milliseconds/1000)%60;
+    return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(milliseconds%1000).padStart(3,'0');
+  }
+  function updateSeekBar(){
+    el.seekBar.value = String(Math.round((audio.currentTime||0)*1000));
+    el.seekBar.setAttribute('aria-valuetext',fmtTime(audio.currentTime));
   }
   function updateTimeLabel(){
     el.timeLabel.textContent = fmtTime(audio.currentTime)+' / '+fmtTime(audio.duration||0);
   }
   function seekAudioToTick(tick){
+    seekAudioTime(audioTimeForTick(Math.max(0,tick)));
+  }
+
+  function seekAudioTime(time){
     if(!audio.src || !Number.isFinite(audio.duration)) return;
-    const time = Math.max(0, Math.min(audio.duration, audioTimeForTick(Math.max(0,tick))));
-    audio.currentTime = time;
-    currentAudioTime = time;
-    el.seekBar.value = String(Math.floor(time * 100));
-    nextHitSoundIndex = sortedNotes().findIndex(n => audioTimeForTick(n.tick) >= time);
-    if(nextHitSoundIndex < 0) nextHitSoundIndex = (chart.notes || []).length;
-    lastHitSoundTime = time;
-    syncAudioContext();
-    updateTimeLabel();
-    draw();
-    drawScrollPreview(currentAudioTime);
+    audio.currentTime = Math.max(0,Math.min(audio.duration,time));
+    resetHitSounds(audio.currentTime);
+    updatePlaybackPosition();
   }
 
   function playbackFrameTime(){
-    if(audio.paused) return audio.currentTime||0;
-    const predicted=(audioCtx.currentTime-audioContextOffset)*(audio.playbackRate||1);
-    const reported=audio.currentTime||0;
-    if(!Number.isFinite(predicted) || Math.abs(predicted-reported)>0.12){
-      syncAudioContext();
-      return reported;
-    }
-    return predicted;
+    return audio.currentTime||0;
   }
 
   function startRaf(){
@@ -555,6 +592,7 @@
     function loop(){
       if(chart){
         const preciseTime=playbackFrameTime();
+        if(!audio.seeking && audio.readyState>=HTMLMediaElement.HAVE_FUTURE_DATA) scheduleHitSounds(preciseTime);
         currentAudioTime = preciseTime;
         const curTick = tickForAudioTime(preciseTime);
         const py = tickToY(curTick);
@@ -565,7 +603,6 @@
         }
         draw();
         drawScrollPreview(preciseTime);
-        scheduleHitSounds(preciseTime);
       }
       rafHandle = requestAnimationFrame(loop);
     }

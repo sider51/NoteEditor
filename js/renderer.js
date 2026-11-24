@@ -130,8 +130,9 @@
   function drawGimmickLinks(visibleNotes){
     const pairs=new Map();
     visibleNotes.filter(n=>n.type==='pair_swap').forEach(n=>{
-      if(!pairs.has(n.tick))pairs.set(n.tick,[]);
-      pairs.get(n.tick).push(n);
+      const key=is2DChart()?n.pair:n.tick;
+      if(!pairs.has(key))pairs.set(key,[]);
+      pairs.get(key).push(n);
     });
     ctx.save();ctx.lineWidth=2;
     pairs.forEach(group=>{
@@ -419,11 +420,11 @@
       const topTime = audioTimeForTick(Math.min(topTick,bottomTick));
       const bottomTime = audioTimeForTick(Math.max(topTick,bottomTick));
       
-      let startIndex = Math.max(0, Math.floor(topTime / 0.01));
-      let endIndex = Math.min(waveformData.length, Math.ceil(bottomTime / 0.01) + 1);
+      let startIndex = Math.max(0, Math.floor(topTime / waveformBucketSeconds));
+      let endIndex = Math.min(waveformData.length, Math.ceil(bottomTime / waveformBucketSeconds) + 1);
       
       for (let i = startIndex; i < endIndex; i++) {
-        const time = i * 0.01;
+        const time = waveformData[i].time;
         const tick = tickForAudioTime(time);
         if (tick > maxTick + 1000) break;
         const y = tickToY(tick);
@@ -463,19 +464,20 @@
         if(!active){
           if(chart.notes.some(n=>n.tick===tick&&n.lane===startLogical))reason='開始位置にノーツあり';
           else if(chart.notes.some(n=>n.tick===tick&&n.type==='scramble'))reason='Scrambleと同Tick不可';
-          else if(selectedType==='pair_swap'&&chart.notes.some(n=>n.tick===tick&&n.type==='pair_swap'))reason='Pairは同Tickに1組';
+          else if(!is2DChart()&&selectedType==='pair_swap'&&chart.notes.some(n=>n.tick===tick&&n.type==='pair_swap'))reason='Pairは同Tickに1組';
           valid=!reason;
         }
         if(active&&target!=null){
           if(hoverPos.snappedTick!==tick)reason='同じ Tick を選択';
           else if(target===start)reason='別のレーンを選択';
           else if(target<0||target>=6)reason='6入力レーン内で選択';
+          else if(is2DChart()&&selectedType==='flip'&&Math.abs(targetPhysical-startPhysical)!==1)reason='物理配置で隣のレーンを選択';
           else {
-            const id=nextId(), candidate=selectedType==='pair_swap'
-              ?[{id,tick,lane:startLogical,type:'pair_swap'},{id:id+1,tick,lane:targetLogical,type:'pair_swap'}]
+            const id=nextId(),pair=is2DChart()?{pair:nextPairKey(id)}:{},candidate=selectedType==='pair_swap'
+              ?[{id,tick,lane:startLogical,type:'pair_swap',...pair},{id:id+1,tick,lane:targetLogical,type:'pair_swap',...pair}]
               :[{id,tick,lane:startLogical,type:'flip',direction:targetPhysical<startPhysical?'left':'right',steps:Math.abs(targetPhysical-startPhysical)}];
             const group=chart.notes.filter(n=>n.tick===tick&&['pair_swap','flip','scramble'].includes(n.type));
-            const result=PairFlipRules.step(slots,[...group,...candidate],tick);
+            const result=PairFlipRules.step(slots,[...group,...candidate],tick,is2DChart());
             if(result.errors.length)reason='移動区間が重複';
             const touched=new Set(result.footprints.filter(f=>f.ids.includes(id)).flatMap(f=>f.slots));
             if(!reason&&chart.notes.some(n=>n.tick===tick&&n.type!=='scramble'&&
@@ -490,12 +492,13 @@
         else drawFlipPlacementGhost(start,target,y,color,Math.abs(targetPhysical-startPhysical));
         ctx.save();
         ctx.font='12px '+getVar('--sans');
+        const swapLabel=is2DChart()?'SWAP':'PAIR';
         const label=active?(reason||(target==null
-          ? `${selectedType==='flip'?'FLIP':'PAIR'} · 移動先を選択`
+          ? `${selectedType==='flip'?'FLIP':swapLabel} · 移動先を選択`
           : selectedType==='flip'
             ? `FLIP · ${targetPhysical<startPhysical?'左':'右'}へ${Math.abs(targetPhysical-startPhysical)}レーン`
-            : `PAIR · レーン${target+1}を相方に`))
-          :(reason||`${selectedType==='flip'?'FLIP':'PAIR'} · 始点を選択`);
+            : `${swapLabel} · レーン${target+1}を相方に`))
+          :(reason||`${selectedType==='flip'?'FLIP':swapLabel} · 始点を選択`);
         const labelX=Math.min(laneToX(6)-180,Math.max(RULER_W+6,x0-55));
         ctx.fillStyle=getVar('--panel-raised');ctx.fillRect(labelX,y-43,180,22);
         ctx.fillStyle=color;ctx.fillText(label,labelX+8,y-27);

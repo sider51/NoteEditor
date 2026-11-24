@@ -16,13 +16,14 @@
       <div class="menu-shell file-menu-shell">
         <button id="btnFileMenu" class="menu-trigger" aria-haspopup="true" aria-expanded="false" aria-controls="fileMenu">ファイル</button>
         <div class="file-menu app-menu" id="fileMenu" hidden>
-          <button id="btnNew">新規作成</button>
+          <button id="btnNew">新規作成（2D v1）</button>
+          <button id="btnNewLegacy">新規作成（旧 RICF-1 v2）</button>
           <button id="btnLoad">譜面を開く</button>
-          <button id="btnPackage">MusicPackageを選択</button>
+          <button id="btnPackage" class="legacy-package-picker">MusicPackageを選択</button>
           <button data-command="audio">音声を読み込む</button>
           <div class="menu-separator"></div>
           <button data-command="save">MusicPackageへ保存</button>
-          <button id="btnDownload">JSONを保存</button>
+          <button id="btnDownload" class="legacy-chart-control">JSONを保存</button>
         </div>
       </div>
       <div class="menu-shell">
@@ -44,7 +45,7 @@
           <button id="btnTiming" disabled>BPM・Scroll</button>
           <div class="menu-separator"></div>
           <button data-command="syntax">構文チェック</button>
-          <button data-command="simulator">Lane Simulator</button>
+          <button data-command="simulator" class="legacy-chart-control">Lane Simulator</button>
         </div>
       </div>
       <div class="menu-shell">
@@ -64,8 +65,8 @@
     <input type="file" id="fileInput" accept="application/json,.json,application/zip,.mcz">
     <div class="spacer"></div>
     <span class="filename" id="filenameLabel">未読み込み</span>
-    <span class="package-label" id="packageLabel">MusicPackage未選択</span>
-    <label class="package-difficulty">難易度<select id="packageDifficulty" title="出力難易度"><option value="low">LOW</option><option value="mid">MID</option><option value="high" selected>HIGH</option><option value="sp">SP</option></select></label>
+    <span class="package-label legacy-chart-control" id="packageLabel">MusicPackage未選択</span>
+    <label class="package-difficulty legacy-chart-control">難易度<select id="packageDifficulty" title="出力難易度"><option value="low">LOW</option><option value="mid">MID</option><option value="high" selected>HIGH</option><option value="sp">SP</option></select></label>
     <button id="btnExport" class="primary" title="選択済みMusicPackageへ保存" disabled><span class="material-symbols-outlined">save</span>保存</button>
     <div class="history-actions">
       <button id="btnUndo" class="icon-button" title="元に戻す" aria-label="元に戻す" disabled><span class="material-symbols-outlined">undo</span></button>
@@ -75,18 +76,18 @@
   </div>
   <div class="tool-bar">
     <div class="mode-switch" role="group" aria-label="編集モード">
-      <button class="mode-btn active" data-mode="place" id="modePlace" title="配置モード"><span class="material-symbols-outlined">edit</span>配置</button>
-      <button class="mode-btn" data-mode="select" id="modeSelect" title="選択モード"><span class="material-symbols-outlined">highlight_alt</span>選択</button>
+      <button class="mode-btn active" data-mode="place" id="modePlace" title="配置モード（Alt で一時切替）" aria-pressed="true"><span class="material-symbols-outlined">edit</span>配置</button>
+      <button class="mode-btn" data-mode="select" id="modeSelect" title="選択モード（Alt で一時切替）" aria-pressed="false"><span class="material-symbols-outlined">highlight_alt</span>選択</button>
     </div>
     <div class="tool-divider"></div>
     <div class="note-tools" role="group" aria-label="ノーツの種類">
-      <button class="type-btn active" data-type="tap"><span class="dot" style="background:var(--tap)"></span>TAP<kbd>1</kbd></button>
-      <button class="type-btn" data-type="hold"><span class="dot" style="background:var(--hold)"></span>HOLD<kbd>2</kbd></button>
-      <button class="type-btn" data-type="trace"><span class="dot" style="background:var(--trace)"></span>TRACE<kbd>3</kbd></button>
-      <button class="type-btn" data-type="pair_swap"><span class="dot" style="background:var(--swap)"></span>PAIR<kbd>4</kbd></button>
-      <button class="type-btn" data-type="shift"><span class="dot" style="background:var(--shift)"></span>SHIFT<kbd>5</kbd></button>
-      <button class="type-btn" data-type="scramble"><span class="dot" style="background:var(--scramble)"></span>SCRAMBLE<kbd>6</kbd></button>
-      <button class="type-btn" data-type="flip"><span class="dot" style="background:var(--flip)"></span>FLIP<kbd>7</kbd></button>
+      <button class="type-btn active" data-type="tap" data-key="1" aria-pressed="true"><span class="dot" style="background:var(--tap)"></span>TAP<kbd>1</kbd></button>
+      <button class="type-btn" data-type="hold" data-key="2" aria-pressed="false"><span class="dot" style="background:var(--hold)"></span>HOLD<kbd>2</kbd></button>
+      <button class="type-btn" data-type="trace" data-key="3" aria-pressed="false"><span class="dot" style="background:var(--trace)"></span>TRACE<kbd>3</kbd></button>
+      <button class="type-btn" data-type="pair_swap" data-key="4" aria-pressed="false"><span class="dot" style="background:var(--swap)"></span><span id="swapToolLabel">SWAP</span><kbd>4</kbd></button>
+      <button class="type-btn" data-type="flip" data-key="5" aria-pressed="false"><span class="dot" style="background:var(--flip)"></span>FLIP<kbd>5</kbd></button>
+      <button class="type-btn legacy-chart-control" data-type="shift" data-key="6" aria-pressed="false"><span class="dot" style="background:var(--shift)"></span>SHIFT<kbd>6</kbd></button>
+      <button class="type-btn legacy-chart-control" data-type="scramble" data-key="7" aria-pressed="false"><span class="dot" style="background:var(--scramble)"></span>SCRAMBLE<kbd>7</kbd></button>
     </div>
     <div class="spacer"></div>
     <label class="preserve-control"><input type="checkbox" id="preserveVisualToggle">後続の見た目を維持</label>
@@ -140,10 +141,10 @@
 </main>
 
 <div class="transport disabled" id="transport">
-  <button class="playbtn icon-button" id="btnPlayPause" title="再生・停止" aria-label="再生・停止" disabled><span class="material-symbols-outlined">play_arrow</span></button>
-  <span class="time" id="timeLabel">00:00 / 00:00</span>
+  <button class="playbtn icon-button" id="btnPlayPause" title="再生（Space）" aria-label="再生" aria-keyshortcuts="Space" disabled><span class="material-symbols-outlined" aria-hidden="true">play_arrow</span></button>
+  <span class="time" id="timeLabel">00:00.000 / 00:00.000</span>
   <input type="range" id="seekBar" min="0" max="1000" value="0" step="1" disabled aria-label="再生位置">
-  <select id="playbackRateSelect" title="再生速度" disabled>
+  <select id="playbackRateSelect" aria-label="再生速度" title="再生速度" disabled>
     <option value="0.25">0.25x</option><option value="0.5">0.5x</option><option value="0.75">0.75x</option>
     <option value="1.0" selected>1.0x</option><option value="1.25">1.25x</option><option value="1.5">1.5x</option>
   </select>
@@ -169,37 +170,44 @@
 <div class="modal-overlay" id="metaModalOverlay">
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="metaModalTitle">
     <h2 id="metaModalTitle">メタデータ編集</h2>
+    <div class="field-group chart-2d-control">
+      <div class="field-row">
+        <label>タイトル<input type="text" id="m_title"></label>
+        <label>譜面長 (秒)<input type="number" id="m_duration" min="0" step="any"></label>
+      </div>
+      <p class="modal-help">最終ノーツの終端から 0.1 秒以上の余裕を含めてください。</p>
+    </div>
 
-    <div class="field-group">
+    <div class="field-group legacy-chart-control">
       <h4>譜面情報</h4>
       <div class="field-row"><label>譜面制作者<input type="text" id="m_charter"></label></div>
     </div>
 
-    <div class="field-group">
+    <div class="field-group legacy-chart-control">
       <h4>難易度</h4>
       <div class="field-row">
         <label>難易度数値<input type="number" id="m_diffLevel" min="0" step="0.01"></label>
       </div>
     </div>
-      <p class="modal-help">難易度名はJSONに保存しません。パッケージ保存時のファイル名が難易度を定義します。</p>
+      <p class="modal-help legacy-chart-control">難易度名はJSONに保存しません。パッケージ保存時のファイル名が難易度を定義します。</p>
 
     <div class="field-group">
       <h4>タイミング（Tick 0）</h4>
       <div class="field-row">
         <label>BPM<input type="number" id="m_bpm" min="0.001" step="any"></label>
-        <label>拍子・分子<input type="number" id="m_timeSigNumerator" min="1" step="1"></label>
-        <label>拍子・分母<input type="number" id="m_timeSigDenominator" min="1" step="1"></label>
+        <label class="legacy-chart-control">拍子・分子<input type="number" id="m_timeSigNumerator" min="1" step="1"></label>
+        <label class="legacy-chart-control">拍子・分母<input type="number" id="m_timeSigDenominator" min="1" step="1"></label>
       </div>
     </div>
 
     <div class="field-group">
       <h4>音声</h4>
       <div class="field-row">
-        <label>オフセット (ms)<input type="number" id="m_audioOffset"></label>
+        <label>オフセット (ms)<input type="number" id="m_audioOffset" step="any"></label>
       </div>
     </div>
 
-    <div class="field-group">
+    <div class="field-group legacy-chart-control">
       <h4>小節線プレビュー</h4>
       <div class="field-row">
         <label>小節線オフセット（1/x 音符単位）<input type="number" id="m_gridOffset" step="1" inputmode="numeric"></label>
@@ -207,7 +215,7 @@
       <p class="modal-help">4/4: -1 = 4分音符1つ前、1 = 4分音符1つ後。小節線の表示位相だけを変え、音源・判定は動かしません。</p>
     </div>
 
-    <div class="field-group">
+    <div class="field-group legacy-chart-control">
       <h4>構成</h4>
       <div class="field-row">
         <label>解像度 (Tick/拍)<input type="number" id="m_resolution"></label>
@@ -242,7 +250,7 @@
       <section class="settings-pane">
       <h3>検証と変換</h3>
       <p class="modal-help">物理レーン番号で作成した譜面を、v2 の論理レーン番号へ変換します。</p>
-      <button id="btnSwapSimulator" class="danger-outline"><span class="material-symbols-outlined">swap_horiz</span>LANE SIMULATORを実行</button>
+      <button id="btnSwapSimulator" class="danger-outline legacy-chart-control"><span class="material-symbols-outlined">swap_horiz</span>LANE SIMULATORを実行</button>
       <button id="btnSyntaxCheck"><span class="material-symbols-outlined">fact_check</span>構文チェック</button>
       <div id="validationResults" class="validation-results" role="status" aria-live="polite">構文チェックを実行すると結果を表示します。</div>
       </section>
@@ -287,6 +295,7 @@
 <script src="js/vendor/package/dist/jszip.min.js"></script>
 <script src="js/chart_format.js"></script>
 <script src="js/gimmicks.js"></script>
+<script src="js/chart_2d.js"></script>
 <script src="js/config.js"></script>
 <script src="js/dialogs.js"></script>
   <script src="js/state.js"></script>

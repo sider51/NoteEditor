@@ -1,6 +1,17 @@
 
   let nextHitSoundIndex = 0;
   let lastHitSoundTime = -1;
+  const waveformBucketSeconds = 0.005;
+  const scheduledHitSounds = new Set();
+
+  function resetHitSounds(time=0){
+    for(const sound of scheduledHitSounds) sound.stop();
+    scheduledHitSounds.clear();
+    lastHitSoundTime = -1;
+    const notes = chart ? sortedNotes() : [];
+    const index = notes.findIndex(n => audioTimeForTick(n.tick) >= time);
+    nextHitSoundIndex = index < 0 ? notes.length : index;
+  }
 
   function scheduleHitSounds(curTime) {
     if (!chart || !chart.notes) return;
@@ -44,6 +55,8 @@
     osc.connect(gain);
     gain.connect(audioCtx.destination);
     
+    scheduledHitSounds.add(osc);
+    osc.onended = () => { scheduledHitSounds.delete(osc); osc.disconnect(); gain.disconnect(); };
     osc.start(time);
     osc.stop(time + 0.05);
   }
@@ -211,6 +224,12 @@
   }
 
   function createNewChart(){
+    const draft={format:Chart2D.format,version:1,resolution:960,laneCount:6,title:'',
+      durationSeconds:30,bpms:[{tick:0,bpm:120}],scrolls:[],notes:[]};
+    openEditorChart(Chart2D.toEditor(draft,true),'new_chart.json');
+  }
+
+  function createLegacyChart(){
     const data = {
       version: 2,
       metadata: {
@@ -234,13 +253,15 @@
   
   async function loadChart(data, name){
     if(!data || typeof data !== 'object'){ showAppMessage('不正なJSONです'); return; }
+    if(data.format===Chart2D.format || (Object.hasOwn(data,'format')&&!data.metadata)){
+      try{openEditorChart(Chart2D.toEditor(data),name);}
+      catch(error){showAppMessage(error.message,'2D 譜面を開けません');}
+      return;
+    }
     if(data.version !== 2 || (Array.isArray(data.notes)&&data.notes.some(n=>n.type==='swap'))){
       if(data.version===1){
         const openOld=await showAppConfirm('この譜面は v1 です。旧エディタを別画面で開きますか？ 新エディタでは v1 を保存できません。','旧譜面','旧エディタで開く');
         if(openOld){
-          if(typeof require==='function'){
-            try{require('electron').ipcRenderer.send('open-legacy-chart',{data,name});return;}catch{}
-          }
           const popup=window.open('old-editor/index.html','noteeditor-old');
           if(!popup) showAppMessage('ポップアップがブロックされました。old-editor/index.html を開いてください。');
           else { const payload={kind:'noteeditor-v1-open',data,name}; const send=()=>popup.postMessage(payload,location.origin); popup.addEventListener('load',send,{once:true}); setTimeout(send,800); }
@@ -248,20 +269,41 @@
       } else showAppMessage('この形式は v2 エディタでは開けません。');
       return;
     }
+    openEditorChart(data,name);
+  }
+
+  function openEditorChart(data,name){
+    const twoD=data.format===Chart2D.format;
     if(!Array.isArray(data.notes)) data.notes = [];
     if(!data.metadata) data.metadata = {};
     if(!data.timing) data.timing = {};
     normalizeChartTiming(data.timing);
     if(!Array.isArray(data.events)) data.events = [];
     const rawResolution = data.metadata.resolution;
-    const normalizedMetadata = ReInverseChartFormat.normalizeMetadata(data.metadata);
-    data.metadata.charter = normalizedMetadata.charter;
-    data.metadata.audio = normalizedMetadata.audio;
-    data.metadata.difficulty = Object.assign({}, data.metadata.difficulty || {}, normalizedMetadata.difficulty);
-    data.metadata.grid_offset = normalizedMetadata.grid_offset;
-    data.metadata.resolution = rawResolution;
+    if(!twoD){
+      const normalized=ReInverseChartFormat.normalizeMetadata(data.metadata);
+      data.metadata.charter=normalized.charter;
+      data.metadata.audio=normalized.audio;
+      data.metadata.difficulty=Object.assign({},data.metadata.difficulty||{},normalized.difficulty);
+      data.metadata.grid_offset=normalized.grid_offset;
+      data.metadata.resolution=rawResolution;
+    }
 
+    const changedFormat=!chart||is2DChart()!==twoD;
     chart = data;
+    document.body.classList.toggle('chart-2d',twoD);
+    document.body.classList.toggle('legacy-chart',!twoD);
+    document.getElementById('swapToolLabel').textContent=twoD?'SWAP':'PAIR';
+    document.querySelector('[data-command="save"]').textContent=twoD?'2D JSONを保存':'MusicPackageへ保存';
+    el.btnExport.title=twoD?'2D JSONを保存':'選択済みMusicPackageへ保存';
+    if(changedFormat){
+      isSwapVisualizeMode=twoD;
+      clipboard=null;
+      selectType('tap',false);
+    }
+    renderHints();
+    drag=null;
+    hoverPos=null;
     pendingGimmick=null;
     lastMutatorHash='';laneStateHistory=[];
     filename = name || 'chart.json';
@@ -278,16 +320,15 @@
     audioBuffer = null;
     waveformData = null;
     currentAudioTime = 0;
-    nextHitSoundIndex = 0;
-    lastHitSoundTime = -1;
+    resetHitSounds();
     el.audioFileLabel.textContent = '音声未読み込み';
     el.transport.classList.add('disabled');
     el.btnPlayPause.disabled = true;
     el.seekBar.disabled = true;
     el.playbackRateSelect.disabled = true;
-    el.btnPlayPause.innerHTML = '<span class="material-symbols-outlined">play_arrow</span>';
+    updatePlaybackButton(false);
     stopRaf();
-    el.timeLabel.textContent = '00:00 / 00:00';
+    el.timeLabel.textContent = '00:00.000 / 00:00.000';
     el.seekBar.value = 0;
     
     // エディタ情報はJSONから消えたから、今のUIの値を維持するね
@@ -298,7 +339,7 @@
     updateHistoryButtons();
 
     el.filenameLabel.textContent = filename;
-    el.btnExport.disabled = !packageContext;
+    el.btnExport.disabled = !twoD && !packageContext;
     el.btnDownload.disabled = false;
     el.btnMeta.disabled = false;
     el.btnTiming.disabled = false;
@@ -317,7 +358,7 @@
     updateNoteCounts();
     updateInspector();
     updateFooterCounts();
-    const invalidNote = findInvalidNotePlacement();
+    const invalidNote = twoD?null:findInvalidNotePlacement();
     if(invalidNote) showAppMessage(`ID ${invalidNote.id} / Tick ${invalidNote.tick} の${invalidNote.type}は現行の6入力レーン仕様では配置できません。自動変換せず保持しています。修正してから保存してください。`);
   }
 
@@ -348,6 +389,8 @@
   function openMetaModal(){
     if(!chart) return;
     const m = chart.metadata;
+    document.getElementById('m_title').value=m.title??'';
+    document.getElementById('m_duration').value=m.durationSeconds??'';
     el.m_charter.value = m.charter||'';
     const difficultyLevel = Number(m.difficulty && m.difficulty.level);
     el.m_diffLevel.value = Number.isFinite(difficultyLevel) ? difficultyLevel.toFixed(2) : '0.00';
@@ -366,6 +409,17 @@
   el.metaModalOverlay.addEventListener('click', (e)=>{ if(e.target===el.metaModalOverlay) closeMetaModal(); });
 
   el.metaSave.addEventListener('click', ()=>{
+    if(is2DChart()){
+      const durationSeconds=Number(document.getElementById('m_duration').value);
+      const bpm=Number(el.m_bpm.value), offset=Number(el.m_audioOffset.value);
+      if(!Number.isFinite(durationSeconds)||durationSeconds<=0||!Number.isFinite(bpm)||bpm<=0||!Number.isFinite(offset)){
+        showAppMessage('譜面長と BPM は正の有限数、音声オフセットは有限数で入力してください。');return;
+      }
+      pushHistory();
+      Object.assign(chart.metadata,{title:document.getElementById('m_title').value.trim(),durationSeconds,audio:{offset}});
+      chart.timing.bpms.find(entry=>entry.tick===0).bpm=bpm;
+      resizeCanvas();draw();updateMetaStats();updateFooterCounts();closeMetaModal();return;
+    }
     const newResolution = parseInt(el.m_resolution.value,10);
     const bpm = parseFloat(el.m_bpm.value);
     const numerator = parseInt(el.m_timeSigNumerator.value,10);
@@ -417,36 +471,43 @@
     if (!audioBuffer) return;
     const channelData = audioBuffer.getChannelData(0);
     const sampleRate = audioBuffer.sampleRate;
-    const step = Math.floor(sampleRate / 100); // 100 samples per second (10ms resolution)
     waveformData = [];
-    for (let i = 0; i < channelData.length; i += step) {
-      let min = 0;
-      let max = 0;
-      for (let j = 0; j < step && i + j < channelData.length; j++) {
-        const val = channelData[i + j];
-        if (val < min) min = val;
-        if (val > max) max = val;
+    const framesPerBucket = sampleRate * waveformBucketSeconds;
+    for (let start=0, bucket=0; start<channelData.length; bucket++) {
+      const end = Math.min(channelData.length, Math.floor((bucket+1)*framesPerBucket));
+      let min=0, max=0, peak=start, magnitude=0;
+      for (let frame=start; frame<end; frame++) {
+        const value=channelData[frame];
+        min=Math.min(min,value);
+        max=Math.max(max,value);
+        if(Math.abs(value)>magnitude){magnitude=Math.abs(value);peak=frame;}
       }
-      waveformData.push({ min, max });
+      waveformData.push({min,max,time:peak/sampleRate});
+      start=end;
     }
   }
 
   function onAudioChosen(e){
     const file = e.target.files[0];
     if(!file) return;
+    stopRaf();
     if(audioObjectUrl) URL.revokeObjectURL(audioObjectUrl);
     audioObjectUrl = URL.createObjectURL(file);
     const loadGeneration = ++audioLoadGeneration;
     audioBuffer = null;
     waveformData = null;
-    nextHitSoundIndex = 0;
-    lastHitSoundTime = -1;
+    currentAudioTime = 0;
+    seekBarDragging = false;
+    resetHitSounds();
+    updatePlaybackButton(false);
+    el.seekBar.value = '0';
     audio.src = audioObjectUrl;
+    updateTimeLabel();
     if(chart) updateMetaStats();
-    el.audioFileLabel.textContent = file.name + " (Loading waveform...)";
+    el.audioFileLabel.textContent = file.name + '（波形を読み込み中…）';
     el.transport.classList.remove('disabled');
     el.btnPlayPause.disabled = false;
-    el.seekBar.disabled = false;
+    el.seekBar.disabled = true;
     el.playbackRateSelect.disabled = false;
     e.target.value = '';
     if(chart) draw();
@@ -454,7 +515,6 @@
     const reader = new FileReader();
     reader.onload = async (ev) => {
       try {
-        if (audioCtx.state === 'suspended') await audioCtx.resume();
         const decodedBuffer = await audioCtx.decodeAudioData(ev.target.result);
         if(loadGeneration !== audioLoadGeneration) return;
         audioBuffer = decodedBuffer;
@@ -462,15 +522,18 @@
         el.audioFileLabel.textContent = file.name;
         if(chart) draw();
       } catch (err) {
+        if(loadGeneration !== audioLoadGeneration) return;
         console.error('Error decoding audio:', err);
-        el.audioFileLabel.textContent = file.name + " (Waveform failed)";
+        el.audioFileLabel.textContent = file.name + '（波形の読み込みに失敗）';
       }
     };
     reader.readAsArrayBuffer(file);
   }
 
   audio.addEventListener('loadedmetadata', ()=>{
-    el.seekBar.max = String(Math.floor(audio.duration*100));
+    el.seekBar.max = String(Math.round(audio.duration*1000));
+    el.seekBar.disabled = false;
+    updateSeekBar();
     // ここでJSONにメタデータとして長さを保存するのをやめたよ
     updateTimeLabel();
 
@@ -482,88 +545,103 @@
     }
   });
   audio.addEventListener('timeupdate', ()=>{
-    if(!seekBarDragging){ el.seekBar.value = String(Math.floor(audio.currentTime*100)); }
+    if(!seekBarDragging) updateSeekBar();
     updateTimeLabel();
   });
-  let audioContextOffset = 0;
-  
-  function syncAudioContext() {
-    if (!audio.paused) {
-      audioContextOffset = audioCtx.currentTime - (audio.currentTime / (audio.playbackRate || 1));
-    }
+
+  function updatePlaybackButton(playing){
+    const action=playing?'一時停止':'再生';
+    el.btnPlayPause.innerHTML='<span class="material-symbols-outlined" aria-hidden="true">'+(playing?'pause':'play_arrow')+'</span>';
+    el.btnPlayPause.setAttribute('aria-label',action);
+    el.btnPlayPause.title=action+'（Space）';
   }
 
-  audio.addEventListener('play', ()=>{ 
-    syncAudioContext();
-    el.btnPlayPause.innerHTML='<span class="material-symbols-outlined">pause</span>'; 
-    startRaf(); 
-  });
-  audio.addEventListener('seeked', syncAudioContext);
-  audio.addEventListener('ratechange', syncAudioContext);
+  function updatePlaybackPosition(){
+    currentAudioTime=playbackFrameTime();
+    updateSeekBar();
+    updateTimeLabel();
+    if(chart)draw();
+    drawScrollPreview(currentAudioTime);
+  }
 
-  audio.addEventListener('pause', ()=>{ el.btnPlayPause.innerHTML='<span class="material-symbols-outlined">play_arrow</span>'; stopRaf(); currentAudioTime=audio.currentTime||0; draw(); drawScrollPreview(currentAudioTime); });
-  audio.addEventListener('ended', ()=>{ el.btnPlayPause.innerHTML='<span class="material-symbols-outlined">play_arrow</span>'; stopRaf(); currentAudioTime=audio.currentTime||0; draw(); drawScrollPreview(currentAudioTime); });
+  audio.addEventListener('playing', ()=>{
+    resetHitSounds(audio.currentTime);
+    updatePlaybackButton(true);
+    startRaf();
+  });
+  audio.addEventListener('seeking', ()=>{
+    stopRaf();
+    resetHitSounds(audio.currentTime);
+  });
+  audio.addEventListener('seeked', ()=>{
+    updatePlaybackPosition();
+    if(!audio.paused){
+      resetHitSounds(audio.currentTime);
+      startRaf();
+    }
+  });
+  audio.addEventListener('ratechange', ()=>resetHitSounds(audio.currentTime));
+
+  function stopPlayback(){
+    stopRaf();
+    resetHitSounds(audio.currentTime);
+    updatePlaybackButton(false);
+    updatePlaybackPosition();
+  }
+  audio.addEventListener('pause', stopPlayback);
+  audio.addEventListener('ended', stopPlayback);
+  audio.addEventListener('waiting', ()=>{
+    stopRaf();
+    resetHitSounds(audio.currentTime);
+    updatePlaybackPosition();
+  });
 
   el.btnPlayPause.addEventListener('click', togglePlay);
-  function togglePlay(){
+  async function togglePlay(){
     if(!audio.src) return;
-    if(audio.paused){
-      // Reset hit sound index
-      const curTick = tickForAudioTime(audio.currentTime||0);
-      const sorted = sortedNotes();
-      nextHitSoundIndex = sorted.findIndex(n => n.tick >= curTick);
-      if (nextHitSoundIndex === -1) nextHitSoundIndex = sorted.length;
+    if(!audio.paused){audio.pause();return;}
+    try {
+      if(audioCtx.state==='suspended') void audioCtx.resume().catch(()=>{});
+      await audio.play();
+    } catch(error){
+      if(error.name!=='AbortError') showAppMessage('音声を再生できません。音声ファイルを読み込み直してください。');
     }
-    if(!audio.src) return;
-    if(audioCtx.state === 'suspended') audioCtx.resume();
-    if(audio.paused) audio.play(); else audio.pause();
   }
 
-  el.seekBar.addEventListener('mousedown', ()=>{ seekBarDragging = true; });
+  el.seekBar.addEventListener('pointerdown', ()=>{ seekBarDragging = true; });
+  window.addEventListener('pointerup', ()=>{ seekBarDragging = false; });
+  window.addEventListener('pointercancel', ()=>{ seekBarDragging = false; });
   el.seekBar.addEventListener('input', ()=>{
-    if(!audio.src) return;
-    audio.currentTime = parseFloat(el.seekBar.value)/100;
-    currentAudioTime = audio.currentTime;
-    nextHitSoundIndex = sortedNotes().findIndex(n => audioTimeForTick(n.tick) >= currentAudioTime);
-    if(nextHitSoundIndex < 0) nextHitSoundIndex = (chart && chart.notes || []).length;
-    updateTimeLabel();
-    draw();
-    drawScrollPreview(currentAudioTime);
+    if(!audio.src || !Number.isFinite(audio.duration))return;
+    seekAudioTime(Number(el.seekBar.value)/1000);
   });
-  el.seekBar.addEventListener('change', ()=>{ seekBarDragging = false; });
 
   function fmtTime(sec){
     if(!isFinite(sec) || sec<0) sec = 0;
-    const m = Math.floor(sec/60), s = Math.floor(sec%60);
-    return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0');
+    const milliseconds=Math.round(sec*1000);
+    const m=Math.floor(milliseconds/60000), s=Math.floor(milliseconds/1000)%60;
+    return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(milliseconds%1000).padStart(3,'0');
+  }
+  function updateSeekBar(){
+    el.seekBar.value = String(Math.round((audio.currentTime||0)*1000));
+    el.seekBar.setAttribute('aria-valuetext',fmtTime(audio.currentTime));
   }
   function updateTimeLabel(){
     el.timeLabel.textContent = fmtTime(audio.currentTime)+' / '+fmtTime(audio.duration||0);
   }
   function seekAudioToTick(tick){
+    seekAudioTime(audioTimeForTick(Math.max(0,tick)));
+  }
+
+  function seekAudioTime(time){
     if(!audio.src || !Number.isFinite(audio.duration)) return;
-    const time = Math.max(0, Math.min(audio.duration, audioTimeForTick(Math.max(0,tick))));
-    audio.currentTime = time;
-    currentAudioTime = time;
-    el.seekBar.value = String(Math.floor(time * 100));
-    nextHitSoundIndex = sortedNotes().findIndex(n => audioTimeForTick(n.tick) >= time);
-    if(nextHitSoundIndex < 0) nextHitSoundIndex = (chart.notes || []).length;
-    lastHitSoundTime = time;
-    syncAudioContext();
-    updateTimeLabel();
-    draw();
-    drawScrollPreview(currentAudioTime);
+    audio.currentTime = Math.max(0,Math.min(audio.duration,time));
+    resetHitSounds(audio.currentTime);
+    updatePlaybackPosition();
   }
 
   function playbackFrameTime(){
-    if(audio.paused) return audio.currentTime||0;
-    const predicted=(audioCtx.currentTime-audioContextOffset)*(audio.playbackRate||1);
-    const reported=audio.currentTime||0;
-    if(!Number.isFinite(predicted) || Math.abs(predicted-reported)>0.12){
-      syncAudioContext();
-      return reported;
-    }
-    return predicted;
+    return audio.currentTime||0;
   }
 
   function startRaf(){
@@ -571,6 +649,7 @@
     function loop(){
       if(chart){
         const preciseTime=playbackFrameTime();
+        if(!audio.seeking && audio.readyState>=HTMLMediaElement.HAVE_FUTURE_DATA) scheduleHitSounds(preciseTime);
         currentAudioTime = preciseTime;
         const curTick = tickForAudioTime(preciseTime);
         const py = tickToY(curTick);
@@ -581,7 +660,6 @@
         }
         draw();
         drawScrollPreview(preciseTime);
-        scheduleHitSounds(preciseTime);
       }
       rafHandle = requestAnimationFrame(loop);
     }
@@ -592,7 +670,7 @@
   // ---------------------------------------------------------------
   // Export
   // ---------------------------------------------------------------
-  function chartExportJson(){ return JSON.stringify(ReInverseChartFormat.createChartExport(chart), null, 2); }
+  function chartExportJson(){ return JSON.stringify(is2DChart()?Chart2D.createExport(chart):ReInverseChartFormat.createChartExport(chart), null, 2); }
   function exportIssues(){
     return validateChartSyntax().filter(issue =>
       !issue.startsWith('MusicPackage') && !issue.startsWith('package_key') &&
@@ -605,19 +683,32 @@
     const info=ReInverseChartFormat.difficultyInfo(selectedChartDifficulty), suffix=info?' / charts/'+info.fileName:'';
     const music=packageContext&&packageContext.songdata&&packageContext.songdata.music||{};
     el.packageLabel.textContent=packageContext?packageContext.packageKey+suffix+(music.title?' ('+music.title+')':''):'MusicPackage未選択';
-    if(chart){ el.btnExport.disabled=!packageContext; updateMetaStats(); }
+    if(chart){ el.btnExport.disabled=!is2DChart()&&!packageContext; updateMetaStats(); }
   }
   async function selectMusicPackage(){
     if(!window.showDirectoryPicker){ showAppMessage('MusicPackageへの直接保存は File System Access API 対応ブラウザで実行してください。'); return; }
     try { const rootHandle=await window.showDirectoryPicker({mode:'readwrite'}); const metadataHandle=await rootHandle.getDirectoryHandle('metadata'); const songdataHandle=await metadataHandle.getFileHandle('songdata.json'); packageContext={rootHandle,packageKey:rootHandle.name,songdata:JSON.parse(await (await songdataHandle.getFile()).text())}; updatePackageUi(); const errors=validatePackageContext(); if(errors.length)showAppMessage('MusicPackageの検証結果: '+errors.join(' / ')); } catch(err) { if(err&&err.name!=='AbortError')showAppMessage('MusicPackageの選択に失敗しました: '+err.message); }
   }
   async function exportChart(){
+    if(is2DChart())return downloadChart();
     if(!chart)return;const timingErrors=validateTimingEvents();if(timingErrors.length){showAppMessage('タイミングを修正してから保存してください: '+timingErrors.join(' / '));return;}
     const packageErrors=validatePackageContext();if(packageErrors.length){showAppMessage('MusicPackageへ保存できません: '+packageErrors.join(' / '));return;}
     const issues=exportIssues();
     if(issues.length){showAppMessage('譜面を修正してから保存してください: '+issues.slice(0,10).join(' / '));return;}
-    if(!await confirmScrambleCompatibility()) return;
-    try {const info=ReInverseChartFormat.difficultyInfo(selectedChartDifficulty),charts=await packageContext.rootHandle.getDirectoryHandle('charts',{create:true}),file=await charts.getFileHandle(info.fileName,{create:true}),writable=await file.createWritable();await writable.write(chartExportJson());await writable.close();filename=info.fileName;el.filenameLabel.textContent=filename;showAppToast('charts/'+info.fileName+' へ保存しました。');}catch(err){if(err&&err.name!=='AbortError')showAppMessage('MusicPackageへの保存に失敗しました: '+err.message);}
+    const targetChart=chart;
+    const rootHandle=packageContext.rootHandle;
+    const info=ReInverseChartFormat.difficultyInfo(selectedChartDifficulty);
+    const json=chartExportJson();
+    if(!await confirmScrambleCompatibility() || chart!==targetChart) return;
+    try {
+      const charts=await rootHandle.getDirectoryHandle('charts',{create:true});
+      const file=await charts.getFileHandle(info.fileName,{create:true});
+      const writable=await file.createWritable();
+      await writable.write(json);
+      await writable.close();
+      if(chart===targetChart){filename=info.fileName;el.filenameLabel.textContent=filename;}
+      showAppToast('charts/'+info.fileName+' へ保存しました。');
+    } catch(err){if(err&&err.name!=='AbortError')showAppMessage('MusicPackageへの保存に失敗しました: '+err.message);}
   }
   function confirmScrambleCompatibility(){
     const ticks=PairFlipRules.eventsAt(chart.notes).filter(([,group])=>group.filter(n=>n.type==='flip').length>1 || (group.some(n=>n.type==='flip')&&group.some(n=>n.type==='pair_swap'))).map(([tick])=>tick);
@@ -628,8 +719,9 @@
     if(!chart)return;
     const issues=exportIssues();
     if(issues.length){showAppMessage('譜面を修正してから保存してください: '+issues.slice(0,10).join(' / '));return;}
-    if(!await confirmScrambleCompatibility()) return;
+    const targetChart=chart;
+    if(!is2DChart()&&(!await confirmScrambleCompatibility()||chart!==targetChart)) return;
     const info=ReInverseChartFormat.difficultyInfo(selectedChartDifficulty),blob=new Blob([chartExportJson()],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
-    a.href=url;a.download=info?info.fileName:'chart.json';document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
+    a.href=url;a.download=is2DChart()?filename:(info?info.fileName:'chart.json');document.body.appendChild(a);a.click();document.body.removeChild(a);URL.revokeObjectURL(url);
     showAppToast('JSONをダウンロードしました。');
   }

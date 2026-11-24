@@ -13,14 +13,6 @@ python -m http.server 5500
 
 ブラウザで `http://127.0.0.1:5500/` を開きます。
 
-Windowsアプリ版を起動する場合は、Node.jsを導入したうえで以下を実行します。
-
-```powershell
-cd windows_app
-npm ci
-npm run start
-```
-
 ## 読み込みと保存
 
 - JSON: RICF-1チャートをそのまま開きます。
@@ -146,7 +138,6 @@ js/editor.js           選択、履歴、貼り付け、Simulator
 js/file_audio.js       読み込み、MCZ変換、メタデータ、音声、保存
 js/input.js            マウス操作
 js/main.js             キーボード・UIイベント
-windows_app/           Electron版の設定
 ```
 
 ## MusicPackages 出力

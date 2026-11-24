@@ -11,7 +11,7 @@
     }
     return [...byTick].sort((a,b)=>a[0]-b[0]);
   }
-  function step(slots, notes, tick){
+  function step(slots, notes, tick, twoD=false){
     const errors = [], pair = notes.filter(n=>n.type==='pair_swap');
     const flips = notes.filter(n=>n.type==='flip');
     const scrambles = notes.filter(n=>n.type==='scramble');
@@ -19,16 +19,22 @@
       if(notes.length!==1 || scrambles[0].lane!==6) errors.push(`Tick ${tick}: Scramble は単独で配置してください。`);
       return {after:slots.slice().reverse(), errors, footprints:[]};
     }
-    if(pair.length!==0 && pair.length!==2) errors.push(`Tick ${tick}: Pair Swap は2ノーツで1セット必要です。`);
+    const pairs=new Map();
+    for(const note of pair){
+      const key=twoD?note.pair:tick;
+      if(!pairs.has(key))pairs.set(key,[]);
+      pairs.get(key).push(note);
+    }
     const footprints=[];
-    if(pair.length===2){
-      const a=slots.indexOf(pair[0].lane), b=slots.indexOf(pair[1].lane);
-      if(a<0 || b<0 || a===b) errors.push(`Tick ${tick}: Pair Swap のレーンが不正です。`);
-      else footprints.push({kind:'pair_swap', ids:pair.map(n=>n.id), slots:[a,b], a,b});
+    for(const group of pairs.values()){
+      if(group.length!==2){errors.push(`Tick ${tick}: Swap は2ノーツで1セット必要です。`);continue;}
+      const a=slots.indexOf(group[0].lane), b=slots.indexOf(group[1].lane);
+      if(a<0 || b<0 || a===b) errors.push(`Tick ${tick}: Swap のレーンが不正です。`);
+      else footprints.push({kind:'pair_swap', ids:group.map(n=>n.id), slots:[a,b], a,b});
     }
     for(const flip of flips){
       const a=slots.indexOf(flip.lane), dir=flip.direction==='left'?-1:flip.direction==='right'?1:0;
-      const validSteps=Number.isInteger(flip.steps) && flip.steps>=1 && flip.steps<=5;
+      const validSteps=Number.isInteger(flip.steps) && flip.steps>=1 && flip.steps<=(twoD?1:5);
       const b=a+dir*flip.steps;
       if(a<0 || !dir || !validSteps || b<0 || b>=6){
         errors.push(`ID ${flip.id} / Tick ${tick}: Flip の方向・歩数または移動先が不正です。`);
@@ -54,10 +60,19 @@
     }
     return {after,errors,footprints};
   }
-  function timeline(notes){
+  function timeline(notes,twoD=false){
     let slots=normal(); const history=[{tick:-1,before:slots.slice(),after:slots.slice()}], errors=[];
+    if(twoD){
+      const pairTicks=new Map();
+      for(const note of notes.filter(n=>n.type==='pair_swap')){
+        if(pairTicks.has(note.pair)&&pairTicks.get(note.pair)!==note.tick){
+          errors.push(`ID ${note.id}: Swap の pair が複数の Tick にあります。`);
+        }
+        pairTicks.set(note.pair,note.tick);
+      }
+    }
     for(const [tick,group] of eventsAt(notes)){
-      const result=step(slots,group,tick);
+      const result=step(slots,group,tick,twoD);
       errors.push(...result.errors);
       history.push({tick,before:slots.slice(),after:result.after.slice(),footprints:result.footprints});
       slots=result.after;
@@ -74,8 +89,8 @@
     for(const item of history){if(item.tick>tick) break; result=item.after;}
     return result;
   }
-  function preserveLater(oldNotes,newNotes,editTick,excludedIds=[]){
-    const oldLine=timeline(oldNotes);
+  function preserveLater(oldNotes,newNotes,editTick,excludedIds=[],twoD=false){
+    const oldLine=timeline(oldNotes,twoD);
     const oldById=new Map(oldNotes.map(n=>[n.id,n]));
     const excluded=new Set(excludedIds);
     const existing=newNotes.filter(n=>n.tick>editTick && oldById.has(n.id) && !excluded.has(n.id)).sort((a,b)=>a.tick-b.tick || a.id-b.id);
@@ -83,11 +98,11 @@
       if(note.type==='scramble') continue;
       const original=oldById.get(note.id);
       const oldSlot=before(oldLine.history,original.tick).indexOf(original.lane);
-      const newSlot=before(timeline(newNotes).history,note.tick)[oldSlot];
+      const newSlot=before(timeline(newNotes,twoD).history,note.tick)[oldSlot];
       if(!isLane(newSlot)) return [`ID ${note.id}: 後続の表示位置を維持できません。`];
       note.lane=newSlot;
     }
-    return timeline(newNotes).errors;
+    return timeline(newNotes,twoD).errors;
   }
   global.PairFlipRules=Object.freeze({normal,isLane,eventsAt,step,timeline,before,after,preserveLater});
 })(typeof window==='undefined'?globalThis:window);
