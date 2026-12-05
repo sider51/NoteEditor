@@ -1,0 +1,31 @@
+{
+  "name": "re-inverse-note-editor",
+  "version": "0.1.0",
+  "private": true,
+  "type": "commonjs",
+  "engines": {
+    "node": ">=24.0.0"
+  },
+  "scripts": {
+    "dev": "vite",
+    "check": "svelte-check --tsconfig ./tsconfig.json && tsc -p tsconfig.core.json --noEmit",
+    "build:core": "tsc -p tsconfig.core.json",
+    "test": "npm run build:core && node --test tests/*.test.cjs",
+    "test:legacy": "node --test --test-isolation=none legacy/tests/timing.test.js legacy/tests/gimmicks.test.js legacy/tests/chart-2d.test.js",
+    "build": "npm run check && vite build && node scripts/copy-legacy.mjs",
+    "preview": "vite preview",
+    "verify:legacy": "node scripts/verify-legacy.mjs",
+    "test:browser": "npm run build:core && npm run build && node --test --test-concurrency=1 tests/editor-browser.test.mjs tests/zen-browser.test.mjs tests/scroll-browser.test.mjs tests/package-browser.test.mjs tests/visibility-browser.test.mjs tests/finishing-browser.test.mjs tests/review-browser.test.mjs"
+  },
+  "dependencies": {
+    "jszip": "3.10.1",
+    "svelte": "5.60.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "7.3.3",
+    "@types/node": "^24.0.0",
+    "svelte-check": "4.7.9",
+    "typescript": "6.0.3",
+    "vite": "8.4.1"
+  }
+}

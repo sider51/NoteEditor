@@ -1,25 +1,12 @@
-# Repository Guidelines
+# NoteEditor 開発ルール
 
-## Project Structure
-
-- `index.html` is the static RICF-1 v2 chart editor. Its styles live in `css/style.css`, and `js/vendor/` holds the editor's JSZip and Material Symbols assets.
-- `js/` contains the browser scripts. Start with `state.js` for chart state and validation, `math.js` for timing, `renderer.js` for Canvas drawing, and `gimmicks.js` for Pair, Flip, and Scramble rules. The editor and standalone `converter.html` share `js/chart_format.js`.
-- `old-editor/` contains the v1 editor. Tests and chart fixtures live in `tests/` and `tests/fixtures/`.
-
-## Build and Development
-
-- Run `python -m http.server 5500` from the root and open `http://127.0.0.1:5500/`. The web editor runs directly from its source files.
-
-## Coding Style
-
-Use two-space indentation, camelCase for functions and variables, and UPPER_SNAKE_CASE for shared constants. Follow the surrounding formatting. Keep browser scripts in dependency order in `index.html`. Consult [the v2 chart contract](Pair_Flip_Chart_Contract_v2.md) before changing import, export, or lane rules. Input lanes are `0`–`5`, and lane `6` is reserved for Scramble.
-
-## Testing
-
-- Run `node --test --test-isolation=none tests/timing.test.js tests/gimmicks.test.js` from the root. Use Node's built-in test runner, descriptive test names, and `*.test.js` filenames. The repository sets no coverage threshold.
-- Run `node tests/pair-flip-browser-smoke.js` for v2 or `node tests/browser-smoke.js` for v1. Set `CHROME_PATH` if Chrome is installed outside its default Windows path.
-- Run `node tests/audit-high-fixture.js` to validate the dense chart fixture.
-
-## Commits and Pull Requests
-
-Recent commits use descriptive Japanese subjects, such as `Pair/Flip 譜面仕様と編集 UI を実装`. Summarize what changed in the subject. In pull requests, describe the affected workflow, list the checks you ran, link related issues when available, and include screenshots for visible UI changes.
+- 現在の作業は最終レビューR1。Unity側PrototypeViewと参照アセットは読み取り専用。ノーツ描画・小節線オフセット・ゴースト・Scroll注記・フローティング貼り付けを改修し、M0〜M4の他機能を保護する。legacy・Unity・公開操作には触れない。
+- src/coreはDOM非依存のTypeScript。ネイティブは6レーン、Tap / Trace / Hold / Swapのみ。
+- legacy/は旧エディタ。移動した58ファイルの内容を変えず、docs/legacy-migration.jsonのSHA-256で確認する。
+- 未対応ノーツや属性を黙って削除・置換しない。読み込み失敗は構造化された種別・Tick・メッセージで返す。
+- テストはNode標準node --test。追加テストフレームワークを導入しない。
+- npm test / npm run test:legacy / npm run build / npm run verify:legacyで検証する。
+- 既存の未コミット変更を尊重する。Commit / Push / Reset / Clean・公開操作は依頼なしに行わない。
+- Unity側のコード・譜面・設定・保存データは変更しない。
+- ルートはCommonJSとしてlegacy Nodeテストを保護。Vite設定はvite.config.mtsでESMにする。
+- 検証結果と未検証事項を区別し、実行可能な作業がある間は継続する。

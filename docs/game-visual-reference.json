@@ -1,0 +1,62 @@
+{
+  "date": "2026-12-04",
+  "sources": [
+    {
+      "path": "Assets/ReInverse/Runtime/PrototypeView.cs",
+      "sha256": "7a6bee5374361c8728481688d4d2f1352c76a2822a359fcfd17017416d9b55ef",
+      "lines": 826
+    },
+    {
+      "path": "Assets/ReInverse/Runtime/VisualTheme.cs",
+      "sha256": "8d26a02dab074abe55517c809d3730d121796a83b413cce812c84bf24babbf5e",
+      "lines": 182
+    },
+    {
+      "path": "Assets/ReInverse/Runtime/JudgmentBurst.cs",
+      "sha256": "01c2093f3041df7d10e635c0ac448fd04da2b529c32af5918b849cf09f4a8381",
+      "lines": 128
+    },
+    {
+      "path": "Assets/ReInverse/Runtime/LaneContactLight.cs",
+      "sha256": "1a8e7a71aa72f9c9f792338b0784e28df68212c4fc4195d7a2602facd3697f34",
+      "lines": 75
+    },
+    {
+      "path": "Assets/ReInverse/Runtime/UiMotion.cs",
+      "sha256": "1fbe28f39c00aa9e9cecf7346fe6c7434dcd9af9d2e9bcd878da348e589494d5",
+      "lines": 171
+    },
+    {
+      "path": "Assets/ReInverse/Runtime/RailExchangeEffect.cs",
+      "sha256": "e6cf82185c7615ab25d9479b615da08eecb57cf1df2ad2e81abda6e07de2e3f8",
+      "lines": 52
+    },
+    {
+      "path": "Assets/ReInverse/Resources/Shaders/LuminousNote.shader",
+      "sha256": "9dda7f94329769bc62df512b89aab38308850ff196ed54db5ed410a996f9034e",
+      "lines": 58
+    }
+  ],
+  "assets": [
+    {
+      "path": "Assets/ReInverse/Resources/Notes/tap.png",
+      "editorPath": "public/game-notes/tap.png",
+      "sha256": "8cd5b31aa0f3b767972250ea8ac9d424d0d8ce2106d2cb2f614adb4c8f125dc1"
+    },
+    {
+      "path": "Assets/ReInverse/Resources/Notes/trace.png",
+      "editorPath": "public/game-notes/trace.png",
+      "sha256": "6b6ad39f26bcd5302d0a2de6f6d60ce4a6999e169ac17db71a712531c999769f"
+    },
+    {
+      "path": "Assets/ReInverse/Resources/Notes/swap.png",
+      "editorPath": "public/game-notes/swap.png",
+      "sha256": "08ef95ebd4b94f19b7c42427774d4deb7167a993af3b45856d92a2f3bf1bf7ce"
+    },
+    {
+      "path": "Assets/ReInverse/Resources/Notes/long_tail.png",
+      "editorPath": "public/game-notes/long_tail.png",
+      "sha256": "ddbeceb5d0b7c0f719d9fa11a6e9a8e4658c7b619f1bda7da85e5a5d5006a9f1"
+    }
+  ]
+}

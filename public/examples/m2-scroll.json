@@ -1,0 +1,110 @@
+{
+  "format": "re-inverse-2d",
+  "version": 2,
+  "resolution": 960,
+  "laneCount": 6,
+  "title": "M2 scroll fixture",
+  "durationSeconds": 7,
+  "audioOffsetMs": 0,
+  "bpms": [
+    {
+      "tick": 0,
+      "bpm": 120
+    },
+    {
+      "tick": 5760,
+      "bpm": 180
+    }
+  ],
+  "scrolls": [
+    {
+      "tick": 0,
+      "speed": 1
+    },
+    {
+      "tick": 1920,
+      "speed": 0
+    },
+    {
+      "tick": 3840,
+      "speed": -1
+    },
+    {
+      "tick": 4800,
+      "speed": 2,
+      "endTick": 6720,
+      "easing": "outQuad"
+    },
+    {
+      "tick": 7680,
+      "speed": 1
+    }
+  ],
+  "notes": [
+    {
+      "id": 1,
+      "tick": 960,
+      "lane": 0,
+      "type": "swap",
+      "pair": "A"
+    },
+    {
+      "id": 2,
+      "tick": 960,
+      "lane": 5,
+      "type": "swap",
+      "pair": "A"
+    },
+    {
+      "id": 3,
+      "tick": 960,
+      "lane": 2,
+      "type": "tap"
+    },
+    {
+      "id": 4,
+      "tick": 2400,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "id": 5,
+      "tick": 3840,
+      "lane": 1,
+      "type": "hold",
+      "endTick": 6720
+    },
+    {
+      "id": 6,
+      "tick": 7200,
+      "lane": 3,
+      "type": "trace"
+    },
+    {
+      "id": 7,
+      "tick": 7680,
+      "lane": 0,
+      "type": "swap",
+      "pair": "B"
+    },
+    {
+      "id": 8,
+      "tick": 7680,
+      "lane": 4,
+      "type": "swap",
+      "pair": "B"
+    },
+    {
+      "id": 9,
+      "tick": 8640,
+      "lane": 5,
+      "type": "tap"
+    }
+  ],
+  "extensions": {
+    "test": {
+      "owner": "M2 synthetic",
+      "preserve": true
+    }
+  }
+}

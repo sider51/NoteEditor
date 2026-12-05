@@ -1,0 +1,77 @@
+{
+  "date": "2026-12-03",
+  "mode": "headless synthetic 440 Hz",
+  "chrome": {
+    "userAgent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+    "sampleRate": 96000,
+    "preservesPitch": true,
+    "media": [
+      {
+        "rate": 0.25,
+        "hz": 440.0034757328015
+      },
+      {
+        "rate": 0.5,
+        "hz": 440.0029306329233
+      },
+      {
+        "rate": 0.75,
+        "hz": 440.00011334454507
+      },
+      {
+        "rate": 1,
+        "hz": 440.0001474348969
+      }
+    ],
+    "webAudio": [
+      {
+        "rate": 0.25,
+        "hz": 110.00005293739645
+      },
+      {
+        "rate": 0.5,
+        "hz": 220.00015159462683
+      },
+      {
+        "rate": 0.75,
+        "hz": 330
+      },
+      {
+        "rate": 1,
+        "hz": 439.9998172025911
+      }
+    ],
+    "seeks": [
+      {
+        "target": 1.234,
+        "reported": 1.234,
+        "readbackErrorMs": 0,
+        "settledMs": 0.7000000029802322
+      },
+      {
+        "target": 3.333,
+        "reported": 3.333,
+        "readbackErrorMs": 0,
+        "settledMs": 0.29999999701976776
+      },
+      {
+        "target": 5.123,
+        "reported": 5.123,
+        "readbackErrorMs": 0,
+        "settledMs": 0.29999999701976776
+      }
+    ]
+  },
+  "zen": {
+    "version": "1.24.3b",
+    "pageAndLegacy": true,
+    "audioContext": "running",
+    "measurement": "Media play timeout (2500 ms)"
+  },
+  "firefox": {
+    "available": false
+  },
+  "subjectiveListening": false,
+  "acousticSeekAccuracyVerified": false,
+  "decision": "Web Audio playbackRate fallback; pitch follows rate"
+}

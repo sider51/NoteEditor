@@ -1,0 +1,4 @@
+<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>M0 音声技術検証</title>
+<style>body{background:#10151e;color:#eef2f6;font:16px system-ui;max-width:52rem;margin:5vh auto;padding:2rem}button,select{font:inherit;margin:1rem;padding:.6rem}pre{white-space:pre-wrap}p{line-height:1.8}</style>
+<h1>音声技術検証</h1><p>M0専用。440Hzの合成音を使用します。聴感確認では音量を下げてください。自動測定は無音で行います。</p>
+<button id="measure">無音で測定</button><button id="listen">聴感確認</button><select id="rate"><option value=".25">25%</option><option value=".5">50%</option><option value=".75" selected>75%</option><option value="1">100%</option></select><label><input id="pitch" type="checkbox" checked>ピッチ保持</label><button id="stop">停止</button><pre id="output">未測定</pre><script src="./probe.js"></script></html>

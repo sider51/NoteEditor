@@ -1,0 +1,292 @@
+[
+  {
+    "from": ".gitignore",
+    "to": "legacy/.gitignore",
+    "sha256": "2d3b8dbb1e6cca7857cb6fd84fcb9738a9d52fa737c2d5aa121a7fa1bda4dc4c"
+  },
+  {
+    "from": "AGENTS.md",
+    "to": "legacy/AGENTS.md",
+    "sha256": "5560f4ab80ef7a241ed49fa49d8d36e087b7bf0f9e918d31213ae9e058f71b41"
+  },
+  {
+    "from": "ChartEditor_BpmScroll_Handoff.md",
+    "to": "legacy/ChartEditor_BpmScroll_Handoff.md",
+    "sha256": "3d56e52a8539e55208adc20ea1fc2832e7cac1bf29871c4a475487f392f2bc03"
+  },
+  {
+    "from": "ChartEditor_Six_Input_Lane_Handoff.md",
+    "to": "legacy/ChartEditor_Six_Input_Lane_Handoff.md",
+    "sha256": "16bf5d37cd0b0cc50ae1f170fc1296ee9803073389c704635f961d8af6788432"
+  },
+  {
+    "from": "Pair_Flip_Chart_Contract_v2.md",
+    "to": "legacy/Pair_Flip_Chart_Contract_v2.md",
+    "sha256": "6769df88afca9098fef10530de5200eb6f05b55071bff419490cac0fd75dc975"
+  },
+  {
+    "from": "README.md",
+    "to": "legacy/README.md",
+    "sha256": "f3a0ce5822f8d4e6ff33b28ecdf48732cacb241f7344b142499ff144ce647c8c"
+  },
+  {
+    "from": "chartdata.txt",
+    "to": "legacy/chartdata.txt",
+    "sha256": "21a8901df60f454022aa5add295e5afa97a35daf82a4f49c0f3fabed705a4a3e"
+  },
+  {
+    "from": "converter.html",
+    "to": "legacy/converter.html",
+    "sha256": "21f33cf2baaf116f438c7bd0963f601f572f9aca74178f9ea65c12ab3bdd9c2b"
+  },
+  {
+    "from": "css/style.css",
+    "to": "legacy/css/style.css",
+    "sha256": "2f1412802b6e70932731dc3597a25fcb977ecf1891e5cee66fba03748ac9dbfd"
+  },
+  {
+    "from": "index.html",
+    "to": "legacy/index.html",
+    "sha256": "063b04ac34da45c0de45b634432629b52f824e348fbf64fa95a349c42cedc75c"
+  },
+  {
+    "from": "js/chart_2d.js",
+    "to": "legacy/js/chart_2d.js",
+    "sha256": "90ee8604c53afa6497a2df8a580716b74b99167da17a5081cc967206f467ed49"
+  },
+  {
+    "from": "js/chart_format.js",
+    "to": "legacy/js/chart_format.js",
+    "sha256": "d29423e00ddba5ebae52f795f4ab1592427491628e6c2c3e763d2082b8630191"
+  },
+  {
+    "from": "js/config.js",
+    "to": "legacy/js/config.js",
+    "sha256": "fa53cd3dec3bb1e949010efdd1419035c7493990b91c75996f4dd09b959ebcad"
+  },
+  {
+    "from": "js/dialogs.js",
+    "to": "legacy/js/dialogs.js",
+    "sha256": "fab18aa0ee5ec88de86b74fabdb05813bdf271bd65b5dba5015e749192376171"
+  },
+  {
+    "from": "js/editor.js",
+    "to": "legacy/js/editor.js",
+    "sha256": "06f85e2e5dc524ffe21040f0c626cfb51c31cba758f7cbd220de6570e014b41a"
+  },
+  {
+    "from": "js/file_audio.js",
+    "to": "legacy/js/file_audio.js",
+    "sha256": "e0de5ef62846fe8a9147718d1e620ae689bfff48624cf1dc49ed7a4fc6494498"
+  },
+  {
+    "from": "js/gimmicks.js",
+    "to": "legacy/js/gimmicks.js",
+    "sha256": "61316bcb833cfc2f00802ad89f1c800330f3acd107769cea8a8a9675f853d781"
+  },
+  {
+    "from": "js/input.js",
+    "to": "legacy/js/input.js",
+    "sha256": "a65b2768fa36906ca011a865412ba3e3e96d3f2b41622aa474cad3e9e849a637"
+  },
+  {
+    "from": "js/main.js",
+    "to": "legacy/js/main.js",
+    "sha256": "0559c782dc26c16444ddecb004fcda5f7c5f04e7ddc2c502e653143c6f18ec08"
+  },
+  {
+    "from": "js/math.js",
+    "to": "legacy/js/math.js",
+    "sha256": "aed512d05709d45305821b2b15c4bf0502bc56c30a457999c970f99856d1eb21"
+  },
+  {
+    "from": "js/renderer.js",
+    "to": "legacy/js/renderer.js",
+    "sha256": "43ba70b3744a0efdc606b5ec310ab11daae5a225a9ea7b5cb3a3f02d64f3b085"
+  },
+  {
+    "from": "js/state.js",
+    "to": "legacy/js/state.js",
+    "sha256": "a6d2a518b1a2fec32cd64d578f2fb3ed4a9ec898f7f03fb81ea5b83d83970ea0"
+  },
+  {
+    "from": "js/timing_ui.js",
+    "to": "legacy/js/timing_ui.js",
+    "sha256": "356a28367778d185dbbc98a113f93baf2a67f14d23cf8c341b1e604ca129888e"
+  },
+  {
+    "from": "js/ui.js",
+    "to": "legacy/js/ui.js",
+    "sha256": "b1d044121454d6ff1c5d813af011ab278ffaaad2121d32a623efc35f6d7c0503"
+  },
+  {
+    "from": "js/vendor/MATERIAL_SYMBOLS_LICENSE.txt",
+    "to": "legacy/js/vendor/MATERIAL_SYMBOLS_LICENSE.txt",
+    "sha256": "49bbe9114e49214df2ccc324cb3ac8d1d1aa1c3a0947f94c286765e86647b32e"
+  },
+  {
+    "from": "js/vendor/material-symbols.css",
+    "to": "legacy/js/vendor/material-symbols.css",
+    "sha256": "98e25f1d2d5136b9d72c3597edc03fe87e41c3e867d7d2b4a1e28211bbf71a73"
+  },
+  {
+    "from": "js/vendor/material-symbols.ttf",
+    "to": "legacy/js/vendor/material-symbols.ttf",
+    "sha256": "69b4db8f8971c5206adb2d3891787c33eee828271fa56209e05ee0e3202729dd"
+  },
+  {
+    "from": "js/vendor/package/LICENSE.markdown",
+    "to": "legacy/js/vendor/package/LICENSE.markdown",
+    "sha256": "f68719af8e77fe691d97cc27f8fa6775189414cd78c6664c8c983c791046b591"
+  },
+  {
+    "from": "js/vendor/package/dist/jszip.min.js",
+    "to": "legacy/js/vendor/package/dist/jszip.min.js",
+    "sha256": "f12f367798e35ee2d9993dba6167fc61ddb52fb89880f5a99fbb606335188410"
+  },
+  {
+    "from": "old-editor/README.md",
+    "to": "legacy/old-editor/README.md",
+    "sha256": "77426e508981975ffee85968f0cf80dfb6c8d1742531550ae73d02b25c35eb56"
+  },
+  {
+    "from": "old-editor/css/style.css",
+    "to": "legacy/old-editor/css/style.css",
+    "sha256": "6f7105f72e88758aebbc4bd78be69778c20f4c3b1da22cb96e2b6317b510cff2"
+  },
+  {
+    "from": "old-editor/index.html",
+    "to": "legacy/old-editor/index.html",
+    "sha256": "c17529bb99ee1646a3e257d1a5df343c102b5f47c5c2cbc1326299a36c36069a"
+  },
+  {
+    "from": "old-editor/js/chart_format.js",
+    "to": "legacy/old-editor/js/chart_format.js",
+    "sha256": "c5b035ca3607d57dfe032563ac2b5434f089d26599aeb2911fef15ca48e3367b"
+  },
+  {
+    "from": "old-editor/js/config.js",
+    "to": "legacy/old-editor/js/config.js",
+    "sha256": "197e70fcc7e23aef11fae3fdc50f1e90156c1215cb7e8e892d42b884b0322f91"
+  },
+  {
+    "from": "old-editor/js/dialogs.js",
+    "to": "legacy/old-editor/js/dialogs.js",
+    "sha256": "fab18aa0ee5ec88de86b74fabdb05813bdf271bd65b5dba5015e749192376171"
+  },
+  {
+    "from": "old-editor/js/editor.js",
+    "to": "legacy/old-editor/js/editor.js",
+    "sha256": "5879c09dacca77d4eed90929277ceb811e7b835901bda12a3cbfdcd6e97b6948"
+  },
+  {
+    "from": "old-editor/js/file_audio.js",
+    "to": "legacy/old-editor/js/file_audio.js",
+    "sha256": "7dae3682a37baeb066f461284d1cc5259e3cd0819947499b5a7c80c6d36db55f"
+  },
+  {
+    "from": "old-editor/js/input.js",
+    "to": "legacy/old-editor/js/input.js",
+    "sha256": "8137fc0c1edc32359ef61a82e4a95a84ecbb296cf935f323755ed8b6266b17d1"
+  },
+  {
+    "from": "old-editor/js/main.js",
+    "to": "legacy/old-editor/js/main.js",
+    "sha256": "007fbc999221c1aaac8385fff452a1acf0fcf7f7ddc321d277c9d4d974f5456a"
+  },
+  {
+    "from": "old-editor/js/math.js",
+    "to": "legacy/old-editor/js/math.js",
+    "sha256": "adfcbf332d85642681d7dba4dbd7b98f7404169963942e6ad97144114abb0e47"
+  },
+  {
+    "from": "old-editor/js/renderer.js",
+    "to": "legacy/old-editor/js/renderer.js",
+    "sha256": "79ec3c9510d360d334fe7e7238b9528fde8086cf9c841b14a2fe49c7ca56a999"
+  },
+  {
+    "from": "old-editor/js/state.js",
+    "to": "legacy/old-editor/js/state.js",
+    "sha256": "77840eed64d1a93036660c3bf2f114d021ead0aab598b93b5c46d68cccc00cf0"
+  },
+  {
+    "from": "old-editor/js/timing_ui.js",
+    "to": "legacy/old-editor/js/timing_ui.js",
+    "sha256": "68406176fbd47d52e641ea5d0f0a224fa1af2f98933d8d45e2f1ac852b2ed501"
+  },
+  {
+    "from": "old-editor/js/ui.js",
+    "to": "legacy/old-editor/js/ui.js",
+    "sha256": "604119cbab3beb02144d4d66c9c858293c50a3d812a028d5d44528fa929f8331"
+  },
+  {
+    "from": "package-lock.json",
+    "to": "legacy/package-lock.json",
+    "sha256": "e12ea07e7dd4ac2d47c4561b8fdd46da8ae3f35488ae7433f1b6d227c656035c"
+  },
+  {
+    "from": "patch1.js",
+    "to": "legacy/patch1.js",
+    "sha256": "c503fc75a79e5b1920e05dc461aa34deafe3f5690afbb9faa6eb70bec2b840f6"
+  },
+  {
+    "from": "patch2.js",
+    "to": "legacy/patch2.js",
+    "sha256": "82f27b6ef57f1d6d260240907920af0c07809ddaf1feb0e94e28040154d2a20c"
+  },
+  {
+    "from": "tests/audit-high-fixture.js",
+    "to": "legacy/tests/audit-high-fixture.js",
+    "sha256": "235fb0631e210bad380197a9e17caec5bd7a9af3c56efb557eadab31d492e4ac"
+  },
+  {
+    "from": "tests/browser-smoke.js",
+    "to": "legacy/tests/browser-smoke.js",
+    "sha256": "d22500afff64ee2a6f4c0a8a96bc1c77bea30bac5b69ada531dc43e5c72776c5"
+  },
+  {
+    "from": "tests/chart-2d.test.js",
+    "to": "legacy/tests/chart-2d.test.js",
+    "sha256": "461dd34c0b9721a80bc133744572517ddcce5b8e91b34c3575bea641628202b1"
+  },
+  {
+    "from": "tests/fix-high-fixture.js",
+    "to": "legacy/tests/fix-high-fixture.js",
+    "sha256": "c1fb5785b8a5cf2a1778080e659c9f3e0c6f494b23e0dd8b90c7b930918c0380"
+  },
+  {
+    "from": "tests/fixtures/2d-ui-export.json",
+    "to": "legacy/tests/fixtures/2d-ui-export.json",
+    "sha256": "9f4ffe738dc8336803662d94a7c7339b948ab32e25a719f65b4c0ba18ef1ea36"
+  },
+  {
+    "from": "tests/fixtures/README.md",
+    "to": "legacy/tests/fixtures/README.md",
+    "sha256": "bc2a123740c29a8aafc66ab329f93090c83c8fa4c5ad3f0484255c7235879969"
+  },
+  {
+    "from": "tests/fixtures/high.json",
+    "to": "legacy/tests/fixtures/high.json",
+    "sha256": "27e05bdfb3ecd864de0dfc9970a7f8b7205c77516e4b9f0253dfb8c4cc598dcd"
+  },
+  {
+    "from": "tests/fixtures/high.original.json",
+    "to": "legacy/tests/fixtures/high.original.json",
+    "sha256": "d24f5a197396c279aba2ad56f99665c5916ae26f993619b80539e796fe456e41"
+  },
+  {
+    "from": "tests/gimmicks.test.js",
+    "to": "legacy/tests/gimmicks.test.js",
+    "sha256": "fe0503b78a41df702c2426f31bca90098b664cffb13985d62f20c65a57fa03a8"
+  },
+  {
+    "from": "tests/pair-flip-browser-smoke.js",
+    "to": "legacy/tests/pair-flip-browser-smoke.js",
+    "sha256": "76bfbd51734bffb0ece00ebe003241e62c3dac7790274e3ab13dcde540236620"
+  },
+  {
+    "from": "tests/timing.test.js",
+    "to": "legacy/tests/timing.test.js",
+    "sha256": "3595387f2b197f305cd20e6f103b26de8457518978acf64a0b93b56fdd246546"
+  }
+]

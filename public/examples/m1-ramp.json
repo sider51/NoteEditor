@@ -1,0 +1,92 @@
+{
+  "format": "re-inverse-2d",
+  "version": 2,
+  "resolution": 960,
+  "laneCount": 6,
+  "title": "M1 editing fixture",
+  "level": 15.5,
+  "audioOffsetMs": -12.5,
+  "durationSeconds": 6,
+  "bpms": [
+    {
+      "tick": 0,
+      "bpm": 120
+    },
+    {
+      "tick": 3840,
+      "bpm": 150
+    }
+  ],
+  "scrolls": [
+    {
+      "tick": 0,
+      "speed": 1
+    },
+    {
+      "tick": 4800,
+      "speed": 0,
+      "endTick": 5760,
+      "easing": "outQuad"
+    }
+  ],
+  "notes": [
+    {
+      "id": 1,
+      "tick": 960,
+      "lane": 0,
+      "type": "tap"
+    },
+    {
+      "id": 2,
+      "tick": 1440,
+      "lane": 1,
+      "type": "trace"
+    },
+    {
+      "id": 3,
+      "tick": 1920,
+      "lane": 0,
+      "type": "swap",
+      "pair": "A"
+    },
+    {
+      "id": 4,
+      "tick": 1920,
+      "lane": 5,
+      "type": "swap",
+      "pair": "A"
+    },
+    {
+      "id": 5,
+      "tick": 2400,
+      "lane": 2,
+      "type": "hold",
+      "endTick": 3360
+    },
+    {
+      "id": 6,
+      "tick": 4320,
+      "lane": 4,
+      "type": "tap"
+    },
+    {
+      "id": 7,
+      "tick": 6000,
+      "lane": 3,
+      "type": "tap"
+    }
+  ],
+  "extensions": {
+    "custom": {
+      "keep": [
+        1,
+        "opaque",
+        null
+      ]
+    },
+    "legacyAdaptation": {
+      "originalLevel": 15.5,
+      "charter": "test"
+    }
+  }
+}
