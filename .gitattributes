@@ -1,0 +1,2 @@
+# Keep the archived editor byte-identical to its migration manifest.
+legacy/** -text
